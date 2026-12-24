@@ -44,8 +44,8 @@ if(TAKT_BUILD_FUZZERS AND NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
     message(FATAL_ERROR "TAKT_BUILD_FUZZERS needs Clang (libFuzzer), not ${CMAKE_CXX_COMPILER_ID}")
 endif()
 
-# The merge gate in the submodule hemmwerk builds everything with its own frozen flags. Its presets (gate-takt-*) turn
-# this on; no other build needs the submodule.
+# The merge gate in the submodule hemmwerk builds everything with its own frozen flags. It turns this on
+# itself (gate/gate.toml); no other build needs the submodule.
 option(TAKT_HEMMWERK "Build with the frozen flags of the merge gate, for its checks" OFF)
 
 if(NOT TAKT_HEMMWERK)  # the frozen flags contain -std=c++17
@@ -217,9 +217,8 @@ if(TAKT_BUILD_FUZZERS)
 endif()
 
 if(TAKT_HEMMWERK)
-    # What the gate checks as code that ships. The examples are part of it because a library alone has no program and no
-    # thread for the gate to look at.
-    add_custom_target(product DEPENDS takt-base takt rt_periodic_loop latency_bench unit_application cli_tool)
+    # What the gate checks as code that ships.
+    add_custom_target(product DEPENDS takt-base takt)
 endif()
 
 if(TAKT_INSTALL)

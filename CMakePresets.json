@@ -1,43 +1,7 @@
 {
-    "version": 6,
-    "cmakeMinimumRequired": { "major": 3, "minor": 25, "patch": 0 },
-    "include": ["hemmwerk/cmake/presets.json"],
+    "version": 3,
+    "cmakeMinimumRequired": { "major": 3, "minor": 21, "patch": 0 },
     "configurePresets": [
-        {
-            "name": "gate-takt-gcc-release",
-            "inherits": "gate-gcc-release",
-            "cacheVariables": { "TAKT_HEMMWERK": "ON", "TAKT_BUILD_NET": "OFF" }
-        },
-        {
-            "name": "gate-takt-clang-release",
-            "inherits": "gate-clang-release",
-            "cacheVariables": { "TAKT_HEMMWERK": "ON", "TAKT_BUILD_NET": "OFF" }
-        },
-        {
-            "name": "gate-takt-asan",
-            "inherits": "gate-asan",
-            "cacheVariables": { "TAKT_HEMMWERK": "ON", "TAKT_BUILD_NET": "OFF" }
-        },
-        {
-            "name": "gate-takt-tsan",
-            "inherits": "gate-tsan",
-            "cacheVariables": { "TAKT_HEMMWERK": "ON", "TAKT_BUILD_NET": "OFF" }
-        },
-        {
-            "name": "gate-takt-msan",
-            "inherits": "gate-msan",
-            "cacheVariables": { "TAKT_HEMMWERK": "ON", "TAKT_BUILD_NET": "OFF" }
-        },
-        {
-            "name": "gate-takt-rtsan",
-            "inherits": "gate-rtsan",
-            "cacheVariables": { "TAKT_HEMMWERK": "ON", "TAKT_BUILD_NET": "OFF" }
-        },
-        {
-            "name": "gate-takt-fuzz",
-            "inherits": "gate-fuzz",
-            "cacheVariables": { "TAKT_HEMMWERK": "ON", "TAKT_BUILD_NET": "OFF" }
-        },
         {
             "name": "base",
             "hidden": true,

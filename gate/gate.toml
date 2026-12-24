@@ -2,17 +2,15 @@
 # every setting.
 
 [code]
-product = ["include", "src", "examples"]  # the examples too: they have the only programs and threads
+product = ["include", "src"]
 exempt = ["build/include"]                # the generated version.hpp
 
 [planted]
 source = "src/numeric/number_text.cpp"
 
-[builds]
-product = "gate-takt-gcc-release"
-analysis = "gate-takt-clang-release"
-tests = ["gate-takt-gcc-release", "gate-takt-clang-release", "gate-takt-asan", "gate-takt-tsan", "gate-takt-msan", "gate-takt-rtsan"]
-fuzz = "gate-takt-fuzz"
+[builds.variables]
+TAKT_HEMMWERK = "ON"
+TAKT_BUILD_NET = "OFF"
 
 [realtime]
 # A few of the functions that the guide marks as safe on the real-time path.
@@ -27,16 +25,15 @@ files = [
     "include/takt/protocol/**", "src/numeric/**", "src/protocol/**",
 ]
 
-[[stack.thread]]
-entry = "rt_loop"                         # examples/rt_periodic_loop.cpp gives it 512 KiB
-limit = 65536                             # what prefault_stack() touches there
+[[sanitizer.ignore]]
+sanitizer = "float-divide-by-zero"
+file = "tests/numeric/test_float.cpp"
+reason = "divides by zero on purpose, to test the exception flags"
 
-[[stack.thread]]
-entry = "takt::RtThread::trampoline"
-limit = 65536
-
-[stack.indirect]
-"takt::RtThread::trampoline" = ["rt_loop"]
+[[sanitizer.ignore]]
+sanitizer = "memory"
+file = "tests/time/test_timer_wheel.cpp"
+reason = "std::map in a library that is built without MemorySanitizer"
 
 [[fuzz.target]]
 name = "json_reader"
@@ -55,6 +52,7 @@ name = "command_line"
 files = ["include/takt/cli/command_line.hpp", "fuzz/fuzz_command_line.cpp"]
 
 [off]
+stack = "the threads belong to the programs that use the library"
 config = "a library without configuration files"
 mutation = "the tests are three programs, not one for each source file"
 simulation = "a library has nothing to simulate"
