@@ -1,0 +1,20 @@
+# Brings the result of the nightly run into the open pull requests. Works only from the main branch.
+
+name: After nightly
+
+on:
+  workflow_run:
+    workflows: [Nightly]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: read
+  actions: write # starts the last job of the merge gate again
+
+jobs:
+  gate:
+    uses: Emre-Balci/hemmwerk/.github/workflows/after-nightly.yml@eca4c58f76f3c85761e602028b7f7d5160dca212
+    with:
+      gate: hemmwerk

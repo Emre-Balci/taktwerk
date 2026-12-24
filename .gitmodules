@@ -1,0 +1,3 @@
+[submodule "hemmwerk"]
+	path = hemmwerk
+	url = https://github.com/Emre-Balci/hemmwerk.git

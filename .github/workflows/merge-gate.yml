@@ -1,0 +1,26 @@
+# Everything that must pass before a merge. The checks are in the submodule hemmwerk, and eca4c58f76f3c85761e602028b7f7d5160dca212 is its commit: the gate
+# fails if they differ. Make "gate / Merge gate" a required status check of the main branch.
+
+name: Merge gate
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited] # edited: the pull request may have a new target branch
+  merge_group:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  actions: read # the result of the last nightly run
+  pull-requests: read # the label of a pull request that repairs it
+
+concurrency:
+  group: merge-gate-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    uses: Emre-Balci/hemmwerk/.github/workflows/merge-gate.yml@eca4c58f76f3c85761e602028b7f7d5160dca212
+    with:
+      gate: hemmwerk

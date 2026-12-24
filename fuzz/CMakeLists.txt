@@ -2,7 +2,7 @@
 # to the component's parsing entry points. Test code like tests/, so it may allocate.
 function(takt_add_fuzzer name library)
     add_executable(fuzz_${name} fuzz_${name}.cpp)
-    target_link_libraries(fuzz_${name} PRIVATE ${library} takt::options)
+    target_link_libraries(fuzz_${name} PRIVATE ${library} ${TAKT_TEST_OPTIONS})
     target_compile_options(fuzz_${name} PRIVATE -fsanitize=fuzzer)
     target_link_options(fuzz_${name} PRIVATE -fsanitize=fuzzer)
 endfunction()

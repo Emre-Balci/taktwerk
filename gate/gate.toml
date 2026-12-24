@@ -1,0 +1,60 @@
+# Settings of taktwerk for the merge gate. What is not here comes from hemmwerk/defaults/gate.toml, which also explains
+# every setting.
+
+[code]
+product = ["include", "src", "examples"]  # the examples too: they have the only programs and threads
+exempt = ["build/include"]                # the generated version.hpp
+
+[planted]
+source = "src/numeric/number_text.cpp"
+
+[builds]
+product = "gate-takt-gcc-release"
+analysis = "gate-takt-clang-release"
+tests = ["gate-takt-gcc-release", "gate-takt-clang-release", "gate-takt-asan", "gate-takt-tsan", "gate-takt-msan", "gate-takt-rtsan"]
+fuzz = "gate-takt-fuzz"
+
+[realtime]
+# A few of the functions that the guide marks as safe on the real-time path.
+entry_points = [
+    { function = "takt::PidController<double>::update", header = "takt/control/pid_controller.hpp" },
+    { function = "takt::LowPassFilter<double>::update", header = "takt/control/low_pass_filter.hpp" },
+    { function = "takt::MonotonicClock::now", header = "takt/time/clock.hpp" },
+    { function = "takt::Heartbeat::beat", header = "takt/diagnostics/watchdog.hpp" },
+]
+files = [
+    "include/takt/concurrency/**", "include/takt/containers/**", "include/takt/control/**", "include/takt/numeric/**",
+    "include/takt/protocol/**", "src/numeric/**", "src/protocol/**",
+]
+
+[[stack.thread]]
+entry = "rt_loop"                         # examples/rt_periodic_loop.cpp gives it 512 KiB
+limit = 65536                             # what prefault_stack() touches there
+
+[[stack.thread]]
+entry = "takt::RtThread::trampoline"
+limit = 65536
+
+[stack.indirect]
+"takt::RtThread::trampoline" = ["rt_loop"]
+
+[[fuzz.target]]
+name = "json_reader"
+files = ["src/json/json_reader.cpp", "include/takt/json/json_reader.hpp", "fuzz/fuzz_json_reader.cpp"]
+
+[[fuzz.target]]
+name = "number_text"
+files = ["src/numeric/number_text.cpp", "include/takt/numeric/number_text.hpp", "fuzz/fuzz_number_text.cpp"]
+
+[[fuzz.target]]
+name = "delimited_framer"
+files = ["include/takt/protocol/delimited_framer.hpp", "fuzz/fuzz_delimited_framer.cpp"]
+
+[[fuzz.target]]
+name = "command_line"
+files = ["include/takt/cli/command_line.hpp", "fuzz/fuzz_command_line.cpp"]
+
+[off]
+config = "a library without configuration files"
+mutation = "the tests are three programs, not one for each source file"
+simulation = "a library has nothing to simulate"

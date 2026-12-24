@@ -43,7 +43,7 @@ add_executable(takt_base_tests
 # test_framework.hpp lives here; tests in group subdirectories include it by name. The internal
 # headers of takt-base (src/detail) are reachable too, for tests of platform helpers.
 target_include_directories(takt_base_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${PROJECT_SOURCE_DIR}/src)
-target_link_libraries(takt_base_tests PRIVATE takt::base takt::options)
+target_link_libraries(takt_base_tests PRIVATE takt::base ${TAKT_TEST_OPTIONS})
 
 set(TAKT_BASE_TEST_GROUPS concurrency containers control core diagnostics file json numeric protocol system time)
 foreach(group IN LISTS TAKT_BASE_TEST_GROUPS)
@@ -68,7 +68,7 @@ add_executable(takt_tests
     task/test_task_scheduler.cpp)
 
 target_include_directories(takt_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(takt_tests PRIVATE takt::takt takt::options)
+target_link_libraries(takt_tests PRIVATE takt::takt ${TAKT_TEST_OPTIONS})
 
 set(TAKT_TEST_GROUPS app cli event functional object state task)
 foreach(group IN LISTS TAKT_TEST_GROUPS)
@@ -83,7 +83,7 @@ if(TAKT_NET_AVAILABLE)
         net/test_http_client.cpp
         net/test_http_transport.cpp)
     target_include_directories(takt_net_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-    target_link_libraries(takt_net_tests PRIVATE takt::net takt::options)
+    target_link_libraries(takt_net_tests PRIVATE takt::net ${TAKT_TEST_OPTIONS})
     set(TAKT_NET_TEST_GROUPS net)
     foreach(group IN LISTS TAKT_NET_TEST_GROUPS)
         add_test(NAME takt_net_tests.${group} COMMAND takt_net_tests --group ${group})
