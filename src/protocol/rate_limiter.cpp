@@ -37,7 +37,7 @@ TokenBucket TokenBucket::per_period(const std::uint32_t tokens, const Duration p
     return TokenBucket{Duration{interval_ns}, burst};
 }
 
-bool TokenBucket::try_acquire(const std::uint32_t tokens, const TimePoint now) noexcept {
+bool TokenBucket::try_acquire(const std::uint32_t tokens, const TimePoint now) noexcept TAKT_NONBLOCKING {
     bool acquired{false};
     if (tokens <= burst_) {
         const Duration cost{interval_ * static_cast<std::int64_t>(tokens)};
@@ -51,7 +51,7 @@ bool TokenBucket::try_acquire(const std::uint32_t tokens, const TimePoint now) n
     return acquired;
 }
 
-std::uint32_t TokenBucket::available(const TimePoint now) const noexcept {
+std::uint32_t TokenBucket::available(const TimePoint now) const noexcept TAKT_NONBLOCKING {
     std::uint32_t tokens{burst_};
     if (tat_ > now) {
         const Duration used{tat_ - now};

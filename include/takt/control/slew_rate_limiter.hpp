@@ -32,7 +32,7 @@ public:
     }
 
     /// Moves the output toward @p target by at most one step. @return the new output.
-    F update(const F target) noexcept {
+    F update(const F target) noexcept TAKT_NONBLOCKING {
         if (std::isfinite(target)) {
             const F delta{target - output_};
             if (delta > max_rise_) {
@@ -47,7 +47,7 @@ public:
     }
 
     /// @pre value is finite
-    void reset(const F value) noexcept {
+    void reset(const F value) noexcept TAKT_NONBLOCKING {
         TAKT_ASSERT(std::isfinite(value));
         output_ = value;
     }

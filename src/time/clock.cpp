@@ -33,7 +33,7 @@ public:
     }
     ~ThreadTimer() {
         if (handle_ != nullptr) {
-            static_cast<void>(::CloseHandle(handle_));
+            static_cast<void>(::CloseHandle(handle_));  // Nothing could be done about an error.
         }
     }
     ThreadTimer(const ThreadTimer&) = delete;

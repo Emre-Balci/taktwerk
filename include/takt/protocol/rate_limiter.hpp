@@ -9,6 +9,7 @@
 
 #include "takt/containers/ring_buffer.hpp"
 #include "takt/core/assert.hpp"
+#include "takt/core/config.hpp"
 #include "takt/time/clock.hpp"
 
 namespace takt {
@@ -35,10 +36,11 @@ public:
 
     /// Takes @p tokens if they are all available.
     /// @return false if not (nothing is taken); always false when tokens > burst().
-    [[nodiscard]] bool try_acquire(std::uint32_t tokens = 1U, TimePoint now = MonotonicClock::now()) noexcept;
+    [[nodiscard]] bool try_acquire(std::uint32_t tokens = 1U,
+                                   TimePoint now = MonotonicClock::now()) noexcept TAKT_NONBLOCKING;
 
     /// Number of tokens that try_acquire() could take at @p now.
-    [[nodiscard]] std::uint32_t available(TimePoint now = MonotonicClock::now()) const noexcept;
+    [[nodiscard]] std::uint32_t available(TimePoint now = MonotonicClock::now()) const noexcept TAKT_NONBLOCKING;
 
     /// Earliest time at which try_acquire(@p tokens) succeeds (@p now if it already would).
     /// @return TimePoint::max() when tokens > burst().
@@ -85,10 +87,11 @@ public:
     }
 
     /// Records an event if the limit allows it. @return false if not (nothing is recorded).
-    [[nodiscard]] bool try_acquire(const TimePoint now = MonotonicClock::now()) noexcept {
+    [[nodiscard]] bool try_acquire(const TimePoint now = MonotonicClock::now()) noexcept TAKT_NONBLOCKING {
         bool admitted{false};
         // When full, the oldest of the last MaxEvents events decides whether one more fits.
         if ((!history_.full()) || ((now - to_time_point(history_.front())) >= window_)) {
+            // The entry that it may overwrite is outside the window.
             static_cast<void>(history_.push_overwrite(now.time_since_epoch().count()));
             admitted = true;
         }

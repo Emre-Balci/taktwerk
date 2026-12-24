@@ -41,7 +41,7 @@ public:
     SpscQueue& operator=(SpscQueue&&) = delete;
 
     /// Producer only. @return false if the queue is full (the value is not consumed).
-    [[nodiscard]] bool try_push(const T& value) noexcept {
+    [[nodiscard]] bool try_push(const T& value) noexcept TAKT_NONBLOCKING {
         const std::size_t tail{tail_.load(std::memory_order_relaxed)};
         bool pushed{false};
         if (has_space(tail)) {
@@ -53,7 +53,7 @@ public:
     }
 
     /// Producer only. @return false if the queue is full (@p value is left untouched).
-    [[nodiscard]] bool try_push(T&& value) noexcept {
+    [[nodiscard]] bool try_push(T&& value) noexcept TAKT_NONBLOCKING {
         const std::size_t tail{tail_.load(std::memory_order_relaxed)};
         bool pushed{false};
         if (has_space(tail)) {
@@ -65,7 +65,7 @@ public:
     }
 
     /// Consumer only. @return false if the queue is empty (@p out is left untouched).
-    [[nodiscard]] bool try_pop(T& out) noexcept {
+    [[nodiscard]] bool try_pop(T& out) noexcept TAKT_NONBLOCKING {
         const std::size_t head{head_.load(std::memory_order_relaxed)};
         bool popped{false};
         if (has_data(head)) {
@@ -78,14 +78,14 @@ public:
 
     /// Consumer only. Zero-copy access to the oldest element; nullptr when empty.
     /// The pointer stays valid until pop() is called.
-    [[nodiscard]] const T* front() noexcept {
+    [[nodiscard]] const T* front() noexcept TAKT_NONBLOCKING {
         const std::size_t head{head_.load(std::memory_order_relaxed)};
         return has_data(head) ? &buffer_[head & kMask] : nullptr;
     }
 
     /// Consumer only. Discards the element returned by front().
     /// @pre front() != nullptr
-    void pop() noexcept {
+    void pop() noexcept TAKT_NONBLOCKING {
         const std::size_t head{head_.load(std::memory_order_relaxed)};
         head_.store(head + 1U, std::memory_order_release);
     }

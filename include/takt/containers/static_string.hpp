@@ -70,7 +70,7 @@ public:
         const bool fits{text.size() <= Capacity};
         if (fits) {
             clear();
-            static_cast<void>(append(text));
+            static_cast<void>(append(text));  // It fits: checked above.
         }
         return fits;
     }

@@ -72,6 +72,7 @@ struct Thunks final {
     }
 
     static void move(std::byte* const target, std::byte* const source) noexcept {
+        // NOLINTNEXTLINE(misc-const-correctness): F's move constructor changes it, for most F
         F* const from{object(source)};
         // Deviation (MISRA C++:2023 Rule 21.6.3): placement new into owned, suitably aligned storage.
         static_cast<void>(::new (static_cast<void*>(target)) F(std::move(*from)));
@@ -119,6 +120,9 @@ constexpr bool returns_exactly() noexcept {
 ///   rejected at the call site rather than narrowed inside this header.
 /// Each requirement is a static_assert with a message; fits<F>() reports all of them for generic code.
 /// Lambdas are therefore written [...](...) noexcept { ... }.
+///
+/// Moving, copying and destroying an InplaceFunction does the same with its callable. So on the real-time path, also
+/// inside a queue, store only callables that own no heap memory, lock or handle: Clang cannot check this one.
 ///
 /// A null function pointer, a null pointer to member, or an empty InplaceFunction of the same
 /// signature (of any capacity) gives an empty InplaceFunction, as with std::function. Pointers to
@@ -173,7 +177,7 @@ public:
     }
 
     /// @p other is left empty.
-    InplaceFunction(InplaceFunction&& other) noexcept {
+    InplaceFunction(InplaceFunction&& other) noexcept TAKT_NONBLOCKING {
         move_from(other);
     }
 
@@ -187,7 +191,7 @@ public:
     }
 
     /// @p other is left empty.
-    InplaceFunction& operator=(InplaceFunction&& other) noexcept {
+    InplaceFunction& operator=(InplaceFunction&& other) noexcept TAKT_NONBLOCKING {
         if (this != &other) {
             reset();
             move_from(other);
@@ -195,7 +199,7 @@ public:
         return *this;
     }
 
-    ~InplaceFunction() {
+    ~InplaceFunction() noexcept TAKT_NONBLOCKING {
         reset();
     }
 
@@ -215,9 +219,10 @@ public:
     }
 
     /// Destroys the stored callable; the function becomes empty.
-    void reset() noexcept {
+    void reset() noexcept TAKT_NONBLOCKING {
         if (operations_ != nullptr) {
-            operations_->destroy(storage_.data());
+            // A condition of the class for the real-time path: the callable's destructor does not block.
+            TAKT_TRUSTED_CALL(operations_->destroy(storage_.data());)
             operations_ = nullptr;
         }
     }
@@ -245,7 +250,7 @@ private:
         } else if constexpr (detail::inplace_function::IsInplaceFunction<Stored>::value) {
             null = callable.empty();
         } else {
-            static_cast<void>(callable);
+            static_cast<void>(callable);  // Not used in this branch.
         }
         return null;
     }
@@ -257,9 +262,10 @@ private:
         }
     }
 
-    void move_from(InplaceFunction& other) noexcept {
+    void move_from(InplaceFunction& other) noexcept TAKT_NONBLOCKING {
         if (other.operations_ != nullptr) {
-            other.operations_->move(storage_.data(), other.storage_.data());
+            // The same condition as in reset().
+            TAKT_TRUSTED_CALL(other.operations_->move(storage_.data(), other.storage_.data());)
             operations_ = other.operations_;
             other.operations_ = nullptr;
         }

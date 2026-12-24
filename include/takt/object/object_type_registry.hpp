@@ -42,8 +42,8 @@ struct PoolFactory final {
         if constexpr (std::is_nothrow_constructible_v<T, const ObjectType&, const void*>) {
             object = pool->create(type, arguments);
         } else {
-            static_cast<void>(type);
-            static_cast<void>(arguments);
+            static_cast<void>(type);       // Not used in this branch.
+            static_cast<void>(arguments);  // Not used in this branch.
             object = pool->create();
         }
         return object;
@@ -184,6 +184,7 @@ public:
             if (typed != nullptr) {
                 result = Result<T*>::success(typed);
             } else {
+                // Fails only if the factory made an object of another type.
                 static_cast<void>(destroy(*created.value()));
                 result = Result<T*>::failure(Status::kInvalidArgument);
             }

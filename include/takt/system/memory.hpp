@@ -24,6 +24,8 @@ Status lock_process_memory() noexcept;
 /// @return kNotSupported on non-glibc systems, including Windows.
 Status configure_allocator_for_rt() noexcept;
 
+// The large frame is what this function is for.
+TAKT_LARGE_FRAME_BEGIN
 /// Touches @p Bytes of the calling thread's stack so later use does not page-fault.
 /// Call once at the start of each real-time thread, after lock_process_memory().
 template <std::size_t Bytes>
@@ -36,6 +38,7 @@ void prefault_stack() noexcept {
         bytes[offset] = 0U;
     }
 }
+TAKT_LARGE_FRAME_END
 
 }  // namespace takt
 

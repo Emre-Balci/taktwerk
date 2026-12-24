@@ -263,14 +263,14 @@ private:
     template <typename T>
     void store(const Kind kind, const T value) noexcept {
         static_assert(std::is_trivially_copyable_v<T> && (sizeof(T) <= kMaxTextLength), "payload too large");
-        static_cast<void>(std::memcpy(payload_.data(), &value, sizeof(T)));
+        static_cast<void>(std::memcpy(payload_.data(), &value, sizeof(T)));  // memcpy returns its first argument.
         kind_ = kind;
     }
 
     template <typename T>
     [[nodiscard]] T load() const noexcept {
         T value{};
-        static_cast<void>(std::memcpy(&value, payload_.data(), sizeof(T)));
+        static_cast<void>(std::memcpy(&value, payload_.data(), sizeof(T)));  // memcpy returns its first argument.
         return value;
     }
 
@@ -410,7 +410,7 @@ public:
     /// arguments; their types are listed at LogArgument.
     /// @pre format != nullptr
     template <typename... Args>
-    void log(const LogLevel level, const char* const format, const Args&... args) noexcept {
+    void log(const LogLevel level, const char* const format, const Args&... args) noexcept TAKT_NONBLOCKING {
         static_assert(sizeof...(Args) <= kMaxLogArguments, "a log record holds at most kMaxLogArguments arguments");
         if (enabled(level)) {
             push(MonotonicClock::now(), level, format, args...);
@@ -420,7 +420,8 @@ public:
     /// Producer thread only. Like log(), with a time the caller already has (e.g. the time the
     /// cycle read), which saves a clock read and makes the record deterministic in tests.
     template <typename... Args>
-    void log_at(const TimePoint time, const LogLevel level, const char* const format, const Args&... args) noexcept {
+    void log_at(const TimePoint time, const LogLevel level, const char* const format,
+                const Args&... args) noexcept TAKT_NONBLOCKING {
         static_assert(sizeof...(Args) <= kMaxLogArguments, "a log record holds at most kMaxLogArguments arguments");
         if (enabled(level)) {
             push(time, level, format, args...);
@@ -428,22 +429,22 @@ public:
     }
 
     template <typename... Args>
-    void debug(const char* const format, const Args&... args) noexcept {
+    void debug(const char* const format, const Args&... args) noexcept TAKT_NONBLOCKING {
         log(LogLevel::kDebug, format, args...);
     }
 
     template <typename... Args>
-    void info(const char* const format, const Args&... args) noexcept {
+    void info(const char* const format, const Args&... args) noexcept TAKT_NONBLOCKING {
         log(LogLevel::kInfo, format, args...);
     }
 
     template <typename... Args>
-    void warning(const char* const format, const Args&... args) noexcept {
+    void warning(const char* const format, const Args&... args) noexcept TAKT_NONBLOCKING {
         log(LogLevel::kWarning, format, args...);
     }
 
     template <typename... Args>
-    void error(const char* const format, const Args&... args) noexcept {
+    void error(const char* const format, const Args&... args) noexcept TAKT_NONBLOCKING {
         log(LogLevel::kError, format, args...);
     }
 

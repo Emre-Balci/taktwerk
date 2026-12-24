@@ -66,6 +66,15 @@ else()
         -Wmissing-declarations
         -Wvla)
 
+    # Clang 20 and later check the functions marked with TAKT_NONBLOCKING (core/config.hpp).
+    include(CheckCXXCompilerFlag)
+    if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+        check_cxx_compiler_flag(-Wfunction-effects TAKT_HAS_FUNCTION_EFFECTS)
+        if(TAKT_HAS_FUNCTION_EFFECTS)
+            list(APPEND TAKT_WARNINGS -Wfunction-effects)
+        endif()
+    endif()
+
     set(TAKT_GCC_WARNINGS
         -Wuseless-cast
         -Wduplicated-cond

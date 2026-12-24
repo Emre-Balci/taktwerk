@@ -8,8 +8,7 @@
 
 #include "takt/file/serial_port.hpp"
 
-namespace takt {
-namespace detail {
+namespace takt::detail {
 
 inline constexpr std::array<BaudRate, 21U> kAllBaudRates{
     {BaudRate::k1200,    BaudRate::k2400,    BaudRate::k4800,    BaudRate::k9600,    BaudRate::k19200,
@@ -18,7 +17,6 @@ inline constexpr std::array<BaudRate, 21U> kAllBaudRates{
      BaudRate::k1500000, BaudRate::k2000000, BaudRate::k2500000, BaudRate::k3000000, BaudRate::k3500000,
      BaudRate::k4000000}};
 
-}  // namespace detail
-}  // namespace takt
+}  // namespace takt::detail
 
 #endif  // TAKT_SRC_DETAIL_BAUD_RATES_HPP

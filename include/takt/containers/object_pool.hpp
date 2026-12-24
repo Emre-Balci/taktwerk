@@ -19,7 +19,8 @@
 namespace takt {
 
 /// Pre-allocated storage for up to @p Capacity objects of type T. Replaces new/delete on the
-/// real-time path: create() and destroy() are O(1) and never touch the system allocator.
+/// real-time path: create() and destroy() are O(1) and never touch the system allocator. They run T's constructor and
+/// destructor, so they are not marked TAKT_NONBLOCKING: Clang decides for each T, where a marked function calls them.
 ///
 /// Not thread-safe: the pool belongs to one thread. To hand objects to another thread, send the
 /// pointer through an SpscQueue and send it back the same way to be destroyed by the owner.

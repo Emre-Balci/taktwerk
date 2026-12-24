@@ -78,7 +78,7 @@ bool denormals_flushed() noexcept {
 }
 
 void clear_fp_exceptions() noexcept {
-    static_cast<void>(std::feclearexcept(FE_ALL_EXCEPT));
+    static_cast<void>(std::feclearexcept(FE_ALL_EXCEPT));  // Cannot fail for FE_ALL_EXCEPT.
 }
 
 FpExceptions test_fp_exceptions() noexcept {

@@ -145,15 +145,16 @@ public:
             static_cast<void>(in_flight_.fetch_add(1U, std::memory_order_seq_cst));
             status = Status::kNotRunning;
             if (!stopping_.load(std::memory_order_seq_cst)) {
-                static_cast<void>(queued_.fetch_add(1U, std::memory_order_relaxed));
+                static_cast<void>(queued_.fetch_add(1U, std::memory_order_relaxed));  // The old value is not needed.
                 if (queue_.try_push(std::move(function))) {
                     status = Status::kOk;
                 } else {
+                    // The old value is not needed.
                     static_cast<void>(queued_.fetch_sub(1U, std::memory_order_relaxed));
                     status = Status::kResourceLimit;
                 }
             }
-            static_cast<void>(in_flight_.fetch_sub(1U, std::memory_order_seq_cst));
+            static_cast<void>(in_flight_.fetch_sub(1U, std::memory_order_seq_cst));  // The old value is not needed.
         }
         return status;
     }
@@ -175,7 +176,7 @@ public:
         const Duration step{(idle_sleep_ > Duration::zero()) ? idle_sleep_ : Duration{std::chrono::milliseconds{1}}};
         bool settled{in_flight_.load(std::memory_order_seq_cst) == 0U};
         for (std::uint32_t round{0U}; (round < detail::active_object::kMaxStopWaitRounds) && (!settled); ++round) {
-            static_cast<void>(sleep_for(step));
+            static_cast<void>(sleep_for(step));  // Waking early is harmless: the loop looks again.
             settled = (in_flight_.load(std::memory_order_seq_cst) == 0U);
         }
         Status status{Status::kTimeout};
@@ -249,10 +250,10 @@ private:
         std::size_t ran{0U};
         Command command{};
         while ((ran < max_commands) && (!cancelling()) && queue_.try_pop(command)) {
-            static_cast<void>(queued_.fetch_sub(1U, std::memory_order_acq_rel));
+            static_cast<void>(queued_.fetch_sub(1U, std::memory_order_acq_rel));  // The old value is not needed.
             command();
             command.reset();
-            static_cast<void>(executed_.fetch_add(1U, std::memory_order_relaxed));
+            static_cast<void>(executed_.fetch_add(1U, std::memory_order_relaxed));  // The old value is not needed.
             ++ran;
         }
         return ran;
@@ -278,7 +279,7 @@ private:
             } else if (ran > 0U) {
                 // More commands may be waiting: no sleep.
             } else if (idle_sleep_ > Duration::zero()) {
-                static_cast<void>(sleep_for(idle_sleep_));
+                static_cast<void>(sleep_for(idle_sleep_));  // Waking early is harmless: the loop looks again.
             } else {
                 cpu_relax();
             }
@@ -291,17 +292,19 @@ private:
     void discard_queued() noexcept {
         Command command{};
         for (std::size_t count{0U}; (count < QueueCapacity) && queue_.try_pop(command); ++count) {
-            static_cast<void>(queued_.fetch_sub(1U, std::memory_order_acq_rel));
+            static_cast<void>(queued_.fetch_sub(1U, std::memory_order_acq_rel));  // The old value is not needed.
             command.reset();
-            static_cast<void>(discarded_.fetch_add(1U, std::memory_order_relaxed));
+            static_cast<void>(discarded_.fetch_add(1U, std::memory_order_relaxed));  // The old value is not needed.
         }
     }
 
     MpmcQueue<Command, QueueCapacity> queue_{};
     std::atomic<std::uint32_t> in_flight_{0U};  // post() calls between their two steps of the handshake.
-    std::atomic<std::size_t> queued_{0U};       // Commands pushed or being pushed, and not yet popped.
+    static_assert(std::atomic<std::size_t>::is_always_lock_free, "an atomic with a lock could block");
+    std::atomic<std::size_t> queued_{0U};  // Commands pushed or being pushed, and not yet popped.
     std::atomic<std::uint64_t> executed_{0U};
     std::atomic<std::uint64_t> discarded_{0U};
+    static_assert(std::atomic<bool>::is_always_lock_free, "an atomic with a lock could block");
     std::atomic<bool> stopping_{false};
     std::atomic<bool> exit_{false};
     std::atomic<bool> cancel_mode_{false};

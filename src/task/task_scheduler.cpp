@@ -69,6 +69,7 @@ bool run_if_due(Entry& entry, const Grid& grid, const std::int64_t now_ns, const
         Task& task{*entry.task};
         TaskAccess::set_state(task, TaskState::kRunning);
         const TaskActivation activation{clock(), time_point_of(release_ns), deadline, TaskAccess::runs(task), missed};
+        // The statistics of the task count a failure.
         static_cast<void>(TaskAccess::execute(task, activation, schedule.budget, clock));
         if (TaskAccess::suspension_requested(task)) {
             // Suspended during its own run: the suspension takes effect now.

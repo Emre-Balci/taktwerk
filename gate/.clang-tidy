@@ -1,0 +1,96 @@
+# The checks of hemmwerk/defaults/.clang-tidy, without the seven at the end of the list. taktwerk has switched those off in
+# its own .clang-tidy too, where the reasons are; its reinterpret_casts are documented deviations. When hemmwerk changes
+# its file, take the changes over here.
+#
+# clang-tidy covers part of MISRA C++:2023. It is not a MISRA checker: that one goes into [misra] in gate/gate.toml of the project.
+# A project that needs other checks copies this file to gate/.clang-tidy.
+# check_findings.py runs all of these checks. Rows of the merge gate that have their own script use:
+#   realtime      cppcoreguidelines-no-malloc
+#   control_flow  misc-no-recursion, cppcoreguidelines-avoid-goto, cert-err52-cpp
+#   initialised   cppcoreguidelines-init-variables, cppcoreguidelines-pro-type-member-init
+#   results       bugprone-unused-return-value
+Checks: >
+  -*,
+  bugprone-*,
+  clang-analyzer-*,
+  concurrency-*,
+  cppcoreguidelines-*,
+  misc-*,
+  modernize-*,
+  performance-*,
+  portability-*,
+  readability-*,
+  cert-dcl50-cpp,
+  cert-dcl58-cpp,
+  cert-dcl59-cpp,
+  cert-env33-c,
+  cert-err34-c,
+  cert-err52-cpp,
+  cert-err58-cpp,
+  cert-err60-cpp,
+  cert-flp30-c,
+  cert-mem57-cpp,
+  cert-msc50-cpp,
+  cert-msc51-cpp,
+  cert-oop54-cpp,
+  cert-oop57-cpp,
+  cert-oop58-cpp,
+  -bugprone-easily-swappable-parameters,
+  -clang-analyzer-optin.performance.Padding,
+  -cppcoreguidelines-avoid-c-arrays,
+  -cppcoreguidelines-avoid-do-while,
+  -cppcoreguidelines-avoid-magic-numbers,
+  -cppcoreguidelines-avoid-non-const-global-variables,
+  -cppcoreguidelines-c-copy-assignment-signature,
+  -cppcoreguidelines-explicit-virtual-functions,
+  -cppcoreguidelines-macro-to-enum,
+  -cppcoreguidelines-narrowing-conversions,
+  -cppcoreguidelines-noexcept-destructor,
+  -cppcoreguidelines-noexcept-move-operations,
+  -cppcoreguidelines-noexcept-swap,
+  -cppcoreguidelines-use-default-member-init,
+  -cppcoreguidelines-non-private-member-variables-in-classes,
+  -cppcoreguidelines-owning-memory,
+  -cppcoreguidelines-pro-bounds-constant-array-index,
+  -cppcoreguidelines-pro-bounds-pointer-arithmetic,
+  -cppcoreguidelines-pro-type-vararg,
+  -misc-include-cleaner,
+  -misc-non-private-member-variables-in-classes,
+  -modernize-use-trailing-return-type,
+  -readability-avoid-const-params-in-decls,
+  -readability-identifier-length,
+  -readability-magic-numbers,
+  -bugprone-branch-clone,
+  -cppcoreguidelines-macro-usage,
+  -cppcoreguidelines-pro-type-reinterpret-cast,
+  -modernize-macro-to-enum,
+  -modernize-use-equals-delete,
+  -readability-make-member-function-const,
+  -readability-use-concise-preprocessor-directives
+
+# The other cert-* checks, and those cppcoreguidelines-* that are off without a reason below, are second names of
+# checks that already run. Running them twice takes a sixth of the time.
+#
+# Why these checks are off:
+# - cert-err33-c: fires on every printf at start-up. bugprone-unused-return-value covers the calls that matter.
+# - constant-array-index: -D_GLIBCXX_ASSERTIONS checks every index at run time.
+# - avoid-c-arrays, pointer-arithmetic, vararg: main() and POSIX calls need them.
+# - owning-memory: product code has no owning raw pointer; no-malloc stays on.
+# - Padding: lock-free queues align their members against false sharing on purpose.
+# - non-const-global-variables: registers and real-time buffers need static storage.
+
+CheckOptions:
+  - { key: readability-identifier-naming.NamespaceCase, value: lower_case }
+  - { key: readability-identifier-naming.ClassCase, value: CamelCase }
+  - { key: readability-identifier-naming.StructCase, value: CamelCase }
+  - { key: readability-identifier-naming.EnumCase, value: CamelCase }
+  - { key: readability-identifier-naming.EnumConstantCase, value: CamelCase }
+  - { key: readability-identifier-naming.EnumConstantPrefix, value: k }
+  - { key: readability-identifier-naming.FunctionCase, value: lower_case }
+  - { key: readability-identifier-naming.VariableCase, value: lower_case }
+  - { key: readability-identifier-naming.ParameterCase, value: lower_case }
+  - { key: readability-identifier-naming.PrivateMemberCase, value: lower_case }
+  - { key: readability-identifier-naming.PrivateMemberSuffix, value: _ }
+  - { key: readability-identifier-naming.ConstexprVariableCase, value: CamelCase }
+  - { key: readability-identifier-naming.ConstexprVariablePrefix, value: k }
+  - { key: readability-identifier-naming.TemplateParameterCase, value: CamelCase }

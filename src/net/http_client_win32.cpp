@@ -125,6 +125,7 @@ void capture_header(const HINTERNET request, const DWORD info_level, const wchar
         const int length{::WideCharToMultiByte(CP_UTF8, 0U, value.data(), static_cast<int>(bytes / sizeof(wchar_t)),
                                                narrow.data(), static_cast<int>(Capacity), nullptr, nullptr)};
         if (length > 0) {
+            // It fits: narrow holds at most Capacity characters.
             static_cast<void>(out.assign(std::string_view{narrow.data(), static_cast<std::size_t>(length)}));
         }
     }
@@ -176,7 +177,7 @@ Status HttpClient::open() noexcept {
     Status status{Status::kOk};
     if (session_ == nullptr) {
         WideText agent{};
-        static_cast<void>(to_wide(effective_user_agent(), agent));
+        static_cast<void>(to_wide(effective_user_agent(), agent));  // A name that is not UTF-8 is sent empty.
         // The proxy settings of the user (as the browsers use them), and TLS from the system. WinHTTP checks no
         // certificate revocation by default, which a corporate proxy's certificates can fail.
         const HINTERNET session{::WinHttpOpen(agent.data(), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME,
@@ -189,7 +190,7 @@ Status HttpClient::open() noexcept {
             if (::WinHttpSetOption(session, WINHTTP_OPTION_DECOMPRESSION, &decompression, sizeof(decompression)) ==
                 FALSE) {
                 status = last_error_status();
-                static_cast<void>(::WinHttpCloseHandle(session));
+                static_cast<void>(::WinHttpCloseHandle(session));  // Nothing could be done about an error.
             } else {
                 session_ = session;
             }
@@ -200,11 +201,11 @@ Status HttpClient::open() noexcept {
 
 void HttpClient::close() noexcept {
     if (connection_ != nullptr) {
-        static_cast<void>(::WinHttpCloseHandle(connection_));
+        static_cast<void>(::WinHttpCloseHandle(connection_));  // Nothing could be done about an error.
         connection_ = nullptr;
     }
     if (session_ != nullptr) {
-        static_cast<void>(::WinHttpCloseHandle(session_));
+        static_cast<void>(::WinHttpCloseHandle(session_));  // Nothing could be done about an error.
         session_ = nullptr;
     }
     connected_host_.clear();
@@ -227,7 +228,7 @@ Status HttpClient::send(const HttpRequest& request, const Span<char> body, HttpR
     }
     if (is_ok(status) && ((connection_ == nullptr) || (connected_host_.view() != request.host))) {
         if (connection_ != nullptr) {
-            static_cast<void>(::WinHttpCloseHandle(connection_));
+            static_cast<void>(::WinHttpCloseHandle(connection_));  // Nothing could be done about an error.
             connection_ = nullptr;
         }
         connection_ = ::WinHttpConnect(session_, host.data(), INTERNET_DEFAULT_HTTPS_PORT, 0U);
@@ -235,7 +236,7 @@ Status HttpClient::send(const HttpRequest& request, const Span<char> body, HttpR
             status = last_error_status();
             connected_host_.clear();
         } else {
-            static_cast<void>(connected_host_.assign(request.host));
+            static_cast<void>(connected_host_.assign(request.host));  // It fits: the request was checked.
         }
     }
     HINTERNET handle{nullptr};
@@ -287,7 +288,7 @@ Status HttpClient::send(const HttpRequest& request, const Span<char> body, HttpR
         }
     }
     if (handle != nullptr) {
-        static_cast<void>(::WinHttpCloseHandle(handle));
+        static_cast<void>(::WinHttpCloseHandle(handle));  // Nothing could be done about an error.
     }
     return status;
 }

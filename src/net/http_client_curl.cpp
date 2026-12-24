@@ -66,12 +66,12 @@ std::size_t read_header(char* const data, const std::size_t size, const std::siz
     const Span<const char> line{data, length};
     if (match_header(line, sink.name, value)) {
         sink.response->captured_header.clear();
-        static_cast<void>(sink.response->captured_header.append(value));
+        static_cast<void>(sink.response->captured_header.append(value));  // One that is too long stays empty.
     }
     if (match_header(line, kLocation, value)) {
         // One that is too long stays empty: a redirect without a usable Location.
         sink.response->location.clear();
-        static_cast<void>(sink.response->location.append(value));
+        static_cast<void>(sink.response->location.append(value));  // See above: it then stays empty.
     }
     return length;
 }
@@ -106,14 +106,19 @@ void set_method(CURL* const curl, const HttpMethod method) noexcept {
     // NOLINTBEGIN(cppcoreguidelines-pro-type-vararg,hicpp-vararg): libcurl's interface.
     switch (method) {
         case HttpMethod::kGet:
+            // Fails only for an option that libcurl does not know.
             static_cast<void>(::curl_easy_setopt(curl, CURLOPT_HTTPGET, 1L));
             break;
         case HttpMethod::kPost:
+            // Fails only for an option that libcurl does not know.
             static_cast<void>(::curl_easy_setopt(curl, CURLOPT_POST, 1L));
+            // Fails only for an option that libcurl does not know.
             static_cast<void>(::curl_easy_setopt(curl, CURLOPT_POSTFIELDS, ""));
+            // Fails only for an option that libcurl does not know.
             static_cast<void>(::curl_easy_setopt(curl, CURLOPT_POSTFIELDSIZE, 0L));
             break;
         case HttpMethod::kDelete:
+            // Fails only for an option that libcurl does not know.
             static_cast<void>(::curl_easy_setopt(curl, CURLOPT_HTTPGET, 1L));
             break;
     }
@@ -176,14 +181,17 @@ Status HttpClient::open() noexcept {
         } else {
             // libcurl copies the strings it is given (CURLOPT_USERAGENT included).
             StaticString<kMaxUserAgentLength> agent{};
-            static_cast<void>(agent.assign(effective_user_agent()));
+            static_cast<void>(agent.assign(effective_user_agent()));  // It fits: set_user_agent() checks the length.
             // NOLINTBEGIN(cppcoreguidelines-pro-type-vararg,hicpp-vararg): libcurl's interface.
             // No signals: timeouts must not use SIGALRM in a multi-threaded process.
             static_cast<void>(::curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L));
+            // Without memory for it, none is sent.
             static_cast<void>(::curl_easy_setopt(curl, CURLOPT_USERAGENT, agent.c_str()));
             // Every encoding libcurl decodes (gzip, deflate...), decoded before write_body sees the body.
             static_cast<void>(::curl_easy_setopt(curl, CURLOPT_ACCEPT_ENCODING, ""));
+            // Fails only for an option that libcurl does not know.
             static_cast<void>(::curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, &write_body));
+            // Fails only for an option that libcurl does not know.
             static_cast<void>(::curl_easy_setopt(curl, CURLOPT_HEADERFUNCTION, &read_header));
             // NOLINTEND(cppcoreguidelines-pro-type-vararg,hicpp-vararg)
             session_ = curl;
@@ -228,13 +236,19 @@ Status HttpClient::send(const HttpRequest& request, const Span<char> body, HttpR
         // NOLINTBEGIN(cppcoreguidelines-pro-type-vararg,hicpp-vararg): libcurl's interface.
         static_cast<void>(::curl_easy_setopt(curl, CURLOPT_URL, url.c_str()));
         set_method(curl, request.method);
+        // Fails only for an option that libcurl does not know.
         static_cast<void>(::curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers));
+        // Fails only for an option that libcurl does not know.
         static_cast<void>(::curl_easy_setopt(curl, CURLOPT_WRITEDATA, &body_sink));
+        // Fails only for an option that libcurl does not know.
         static_cast<void>(::curl_easy_setopt(curl, CURLOPT_HEADERDATA, &header_sink));
+        // Fails only for an option that libcurl does not know.
         static_cast<void>(::curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT_MS, timeout));
+        // Fails only for an option that libcurl does not know.
         static_cast<void>(::curl_easy_setopt(curl, CURLOPT_TIMEOUT_MS, timeout));
         const CURLcode performed{::curl_easy_perform(curl)};
         long code{0L};
+        // code stays 0 if there was no answer.
         static_cast<void>(::curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &code));
         // An error answer whose body could not be taken is still an answer (some servers' 502 pages say gzip and are
         // not: CURLE_BAD_CONTENT_ENCODING): its status says what happened, its body is dropped.
@@ -246,7 +260,9 @@ Status HttpClient::send(const HttpRequest& request, const Span<char> body, HttpR
         }
         // The sinks and the header list live on this stack frame only.
         static_cast<void>(::curl_easy_setopt(curl, CURLOPT_HTTPHEADER, nullptr));
+        // Fails only for an option that libcurl does not know.
         static_cast<void>(::curl_easy_setopt(curl, CURLOPT_WRITEDATA, nullptr));
+        // Fails only for an option that libcurl does not know.
         static_cast<void>(::curl_easy_setopt(curl, CURLOPT_HEADERDATA, nullptr));
         // NOLINTEND(cppcoreguidelines-pro-type-vararg,hicpp-vararg)
         static_cast<void>(connected_host_.assign(request.host));

@@ -8,8 +8,7 @@
 
 #include "takt/core/status.hpp"
 
-namespace takt {
-namespace detail {
+namespace takt::detail {
 
 [[nodiscard]] inline Status status_from_errno(const int error) noexcept {
     Status status{Status::kSystemError};
@@ -70,7 +69,6 @@ namespace detail {
     return status;
 }
 
-}  // namespace detail
-}  // namespace takt
+}  // namespace takt::detail
 
 #endif  // TAKT_SRC_DETAIL_POSIX_STATUS_HPP

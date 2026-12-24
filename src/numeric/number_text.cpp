@@ -86,17 +86,17 @@ bool format_fixed(const double value, const std::uint32_t decimals, NumberText& 
         }
         text.clear();
         if ((scaled < 0.0) && (magnitude > 0U)) {  // No "-0".
-            static_cast<void>(text.append('-'));
+            static_cast<void>(text.append('-'));   // It fits: see NumberText.
         }
-        static_cast<void>(append_unsigned(text, magnitude / power));
+        static_cast<void>(append_unsigned(text, magnitude / power));  // It fits: see NumberText.
         if (fraction != 0U) {
-            static_cast<void>(text.append('.'));
+            static_cast<void>(text.append('.'));  // It fits: see NumberText.
             std::array<char, kMaxDigits> digits{};
             const std::size_t length{format_unsigned(fraction, Span<char>{digits}).value_or(0U)};
             for (std::size_t zero{length}; zero < fraction_digits; ++zero) {  // Leading zeros: 0.001.
-                static_cast<void>(text.append('0'));
+                static_cast<void>(text.append('0'));                          // It fits: see NumberText.
             }
-            static_cast<void>(text.append(Span<const char>{digits.data(), length}));
+            static_cast<void>(text.append(Span<const char>{digits.data(), length}));  // It fits: see NumberText.
         }
     }
     return fits;

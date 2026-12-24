@@ -171,7 +171,7 @@ Status RtThread::start(const ThreadConfig& config, const Entry entry, void* cons
         if (length > kMaxNameLength) {
             return Status::kInvalidArgument;
         }
-        static_cast<void>(std::memcpy(name_.data(), config.name, length));
+        static_cast<void>(std::memcpy(name_.data(), config.name, length));  // memcpy returns its first argument.
     }
 
     Status status{validate_priority(config.policy, config.priority)};
@@ -219,14 +219,15 @@ Status RtThread::start(const ThreadConfig& config, const Entry entry, void* cons
         // Cannot happen for a thread that this process just created suspended; the thread never ran,
         // so it holds no locks and terminating it is safe.
         status = detail::last_win32_error();
-        static_cast<void>(::TerminateThread(thread, 0U));
+        static_cast<void>(::TerminateThread(thread, 0U));  // See above: this cannot happen.
     }
     if (is_ok(status)) {
         handle_ = thread;
         running_ = true;
     } else {
+        // The thread returns at once, or was terminated above.
         static_cast<void>(::WaitForSingleObject(thread, INFINITE));
-        static_cast<void>(::CloseHandle(thread));
+        static_cast<void>(::CloseHandle(thread));  // Nothing could be done about an error.
     }
     return status;
 }
@@ -240,7 +241,7 @@ Status RtThread::join() noexcept {
             status =
                 (::WaitForSingleObject(handle_, INFINITE) == WAIT_OBJECT_0) ? Status::kOk : detail::last_win32_error();
         }
-        static_cast<void>(::CloseHandle(handle_));
+        static_cast<void>(::CloseHandle(handle_));  // Nothing could be done about an error.
         handle_ = nullptr;
         running_ = false;
     }

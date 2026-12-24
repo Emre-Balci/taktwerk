@@ -330,7 +330,7 @@ Status flush_queue(const std::int32_t descriptor, const int queue) noexcept {
 }  // namespace
 
 SerialPort::~SerialPort() {
-    static_cast<void>(close());
+    static_cast<void>(close());  // As in the destructor: call close() before to learn of an error.
 }
 
 SerialPort::SerialPort(SerialPort&& other) noexcept : descriptor_{other.descriptor_}, exclusive_{other.exclusive_} {
@@ -340,7 +340,7 @@ SerialPort::SerialPort(SerialPort&& other) noexcept : descriptor_{other.descript
 
 SerialPort& SerialPort::operator=(SerialPort&& other) noexcept {
     if (this != &other) {
-        static_cast<void>(close());
+        static_cast<void>(close());  // As in the destructor: call close() before to learn of an error.
         descriptor_ = other.descriptor_;
         exclusive_ = other.exclusive_;
         other.descriptor_ = -1;
@@ -361,7 +361,7 @@ Status SerialPort::open(const char* const path, const SerialOptions& options) no
         status = Status::kInterrupted;
         for (std::uint32_t attempt{0U}; attempt < kMaxStalls; ++attempt) {
             // open(2) is variadic in C; it is the only way to open a device.
-            // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg,hicpp-vararg)
+            // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg,hicpp-vararg): variadic in C
             descriptor = ::open(path, flags);
             if (descriptor >= 0) {
                 status = Status::kOk;
@@ -383,7 +383,7 @@ Status SerialPort::open(const char* const path, const SerialOptions& options) no
     }
     if (is_ok(status) && options.exclusive) {
         // ioctl(2) is variadic in C; TIOCEXCL takes no argument.
-        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg,hicpp-vararg)
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg,hicpp-vararg): variadic in C
         status = (::ioctl(descriptor, TIOCEXCL) == 0) ? Status::kOk : last_error();
     }
     termios settings{};
@@ -402,10 +402,10 @@ Status SerialPort::open(const char* const path, const SerialOptions& options) no
     } else if (descriptor >= 0) {
         // Closing a descriptor that failed after TIOCEXCL; release the flag like close() does.
         if (options.exclusive) {
-            // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg,hicpp-vararg)
+            // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg,hicpp-vararg): variadic in C
             static_cast<void>(::ioctl(descriptor, TIOCNXCL));
         }
-        static_cast<void>(::close(descriptor));
+        static_cast<void>(::close(descriptor));  // Nothing could be done about an error.
     } else {
         // Nothing was opened.
     }
@@ -417,7 +417,7 @@ Status SerialPort::close() noexcept {
     if (is_open()) {
         if (exclusive_) {
             // Best effort: the descriptor is closed whatever the outcome. ioctl(2) is variadic in C.
-            // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg,hicpp-vararg)
+            // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg,hicpp-vararg): variadic in C
             static_cast<void>(::ioctl(descriptor_, TIOCNXCL));
             exclusive_ = false;
         }

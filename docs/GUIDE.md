@@ -237,7 +237,9 @@ initialisation is not thread-safe); a client belongs to the thread that makes it
 3. **No blocking.** Threads talk through `SpscQueue`, `MpmcQueue`, `SeqLock`, `TripleBuffer` and
    `BroadcastQueue`, never mutexes. A full queue returns `false`. The RT thread then drops the item
    or degrades; it never waits. An RT thread logs through a `Logger`, which queues the record and
-   leaves formatting and I/O to a non-RT thread.
+   leaves formatting and I/O to a non-RT thread. Clang 20 and later check this: the functions for the real-time path are
+   marked `TAKT_NONBLOCKING`, which is `[[clang::nonblocking]]`. Mark your own loop too and build it with
+   `-Wfunction-effects`; then Clang reports every call below it that can allocate, lock or wait.
 4. **No exceptions.** Everything is `noexcept`. Errors are `Status`/`Result<T>`, and contract
    violations go through `TAKT_ASSERT`. Library targets build with `-fno-exceptions -fno-rtti`.
 5. **Explicit scheduling.** `RtThread` creates threads with `PTHREAD_EXPLICIT_SCHED`, so the policy,
@@ -509,7 +511,7 @@ Documented deviations (each is also marked in the code):
 
 | Rule | Where | Rationale |
 |---|---|---|
-| 19.0.2 function-like macros | `TAKT_ASSERT` | Needs call-site file/line and the expression text |
+| 19.0.2 function-like macros | `TAKT_ASSERT`, `TAKT_TRUSTED_CALL` | Needs call-site file/line and the expression text; switches a warning off for one statement |
 | 15.1.3 implicit converting constructors | `Span` | Like `std::span`: a container or `Span<T>` can be passed where a span (of const) is expected; it only creates a view |
 | 30.0.1 `<cstdio>` | `rename_file` (Linux) | `rename()` is declared in `<cstdio>`, but it is the POSIX call that replaces a file atomically; no stream I/O is used |
 | 21.6.3 advanced memory management | `StaticVector`, `ObjectPool`, `InplaceFunction` | Placement new into owned, aligned inline storage; this is what removes heap use |

@@ -131,10 +131,12 @@ struct TaskControl final {
     TaskControl& operator=(const TaskControl&) = delete;
     TaskControl& operator=(TaskControl&&) = delete;
 
+    static_assert(std::atomic<std::uint8_t>::is_always_lock_free, "an atomic with a lock could block");
     /// The state (the low bits, a TaskState) and the cancel request (kCancelBit) in one atomic, so
     /// that a claim clears a stale cancel request in the same compare-exchange and a cancel() made
     /// after the claim is never lost.
     std::atomic<std::uint8_t> word{0U};
+    static_assert(std::atomic<bool>::is_always_lock_free, "an atomic with a lock could block");
     std::atomic<bool> trigger{false};            ///< Set by trigger(), taken by the scheduler.
     std::atomic<bool> suspend_requested{false};  ///< Set by suspend()/resume(), applied by the scheduler.
     std::int64_t release_ns{0};                  ///< Submission time of a job; written by the claimer only.
@@ -198,7 +200,7 @@ public:
 
     /// Any thread: asks the TaskScheduler that has this task for one more run at its next pass.
     void trigger() noexcept {
-        static_cast<void>(control_.trigger.exchange(true, std::memory_order_release));
+        static_cast<void>(control_.trigger.exchange(true, std::memory_order_release));  // The old value is not needed.
     }
 
     /// Any thread: asks the TaskScheduler that has this task to stop activating it from its next pass on.

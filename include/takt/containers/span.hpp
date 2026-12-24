@@ -60,15 +60,15 @@ public:
     template <typename Container,
               typename = std::enable_if_t<(!detail::IsSpan<std::remove_cv_t<Container>>::value) &&
                                           std::is_convertible_v<decltype(std::declval<Container&>().data()), T*>>>
-    constexpr Span(Container& container) noexcept  // NOLINT(google-explicit-constructor,hicpp-explicit-conversions)
-        : Span{container.data(), container.size()} {}
+    // NOLINTNEXTLINE(google-explicit-constructor,hicpp-explicit-conversions): implicit, as in std::span
+    constexpr Span(Container& container) noexcept : Span{container.data(), container.size()} {}
 
     /// Span<U> converts to Span<const U>.
     // Deviation (MISRA C++:2023 Rule 15.1.3): implicit so that Span<T> can be passed where
     // Span<const T> is expected; it only adds const.
     template <typename U, typename = std::enable_if_t<(!std::is_const_v<U>) && std::is_same_v<const U, T>>>
-    constexpr Span(const Span<U>& other) noexcept  // NOLINT(google-explicit-constructor,hicpp-explicit-conversions)
-        : data_{other.data()}, size_{other.size()} {}
+    // NOLINTNEXTLINE(google-explicit-constructor,hicpp-explicit-conversions): implicit, as in std::span
+    constexpr Span(const Span<U>& other) noexcept : data_{other.data()}, size_{other.size()} {}
 
     /// @pre index < size()
     [[nodiscard]] constexpr T& operator[](const std::size_t index) const noexcept {

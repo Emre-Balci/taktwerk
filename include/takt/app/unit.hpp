@@ -182,6 +182,7 @@ protected:
 
 private:
     StaticString<kMaxUnitNameLength> name_;
+    static_assert(std::atomic<UnitState>::is_always_lock_free, "an atomic with a lock could block");
     std::atomic<UnitState> state_{UnitState::kCreated};
     std::array<const Unit*, kMaxUnitDependencies> dependencies_{};
     std::size_t dependency_count_{0U};

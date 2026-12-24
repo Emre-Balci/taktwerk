@@ -39,7 +39,7 @@ public:
 
     /// Feeds one sample. The first finite sample initialises the state, so the output does not
     /// ramp up from zero. @return the filtered value.
-    F update(const F input) noexcept {
+    F update(const F input) noexcept TAKT_NONBLOCKING {
         if (std::isfinite(input)) {
             if (initialized_) {
                 output_ += alpha_ * (input - output_);
@@ -52,13 +52,13 @@ public:
     }
 
     /// Sets the state to @p value, e.g. a known steady state.
-    void reset(const F value) noexcept {
+    void reset(const F value) noexcept TAKT_NONBLOCKING {
         output_ = value;
         initialized_ = true;
     }
 
     /// Forgets the state: the next sample initialises it again.
-    void reset() noexcept {
+    void reset() noexcept TAKT_NONBLOCKING {
         output_ = F{0};
         initialized_ = false;
     }

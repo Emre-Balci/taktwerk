@@ -47,6 +47,46 @@
 #error "takt: -ffast-math and /fp:fast are not allowed"
 #endif
 
+// TAKT_NONBLOCKING marks a function that is safe on the real-time path: [[clang::nonblocking]]. Clang 20 and later then
+// check, with -Wfunction-effects, that nothing it calls allocates, locks, throws or blocks. Other compilers do not know
+// the attribute, so it is empty there. It goes behind noexcept, in the declaration and in the definition.
+//
+// TAKT_TRUSTED_CALL(...) contains statements that Clang cannot check, such as a call of the C library. The comment at
+// each use says why they are safe. It works only in a function that is marked itself.
+//
+// Deviation (MISRA C++:2023 Rule 19.0.2): only a function-like macro can switch a warning off for one statement.
+#if defined(__has_cpp_attribute) && defined(__clang__)
+#if __has_cpp_attribute(clang::nonblocking)
+#define TAKT_NONBLOCKING [[clang::nonblocking]]
+#define TAKT_PUSH_WARNINGS _Pragma("clang diagnostic push")
+#define TAKT_TRUST_EFFECTS _Pragma("clang diagnostic ignored \"-Wfunction-effects\"")  // The reason is at each use.
+#define TAKT_POP_WARNINGS _Pragma("clang diagnostic pop")
+#define TAKT_TRUSTED_CALL(...) TAKT_PUSH_WARNINGS TAKT_TRUST_EFFECTS __VA_ARGS__ TAKT_POP_WARNINGS
+#endif
+#endif
+#if !defined(TAKT_NONBLOCKING)
+#define TAKT_NONBLOCKING
+#define TAKT_TRUSTED_CALL(...) __VA_ARGS__
+#endif
+
+// TAKT_LARGE_FRAME_BEGIN and TAKT_LARGE_FRAME_END enclose a function that needs a large stack frame on purpose. The
+// comment at each use says why it may. MSVC has no such warning.
+#if defined(__clang__)
+#define TAKT_PUSH_FRAME _Pragma("clang diagnostic push")
+#define TAKT_ALLOW_FRAME _Pragma("clang diagnostic ignored \"-Wframe-larger-than\"")  // The reason is at each use.
+#define TAKT_LARGE_FRAME_BEGIN TAKT_PUSH_FRAME TAKT_ALLOW_FRAME
+#define TAKT_LARGE_FRAME_END _Pragma("clang diagnostic pop")
+#elif defined(__GNUC__)
+#define TAKT_PUSH_FRAME _Pragma("GCC diagnostic push")
+#define TAKT_ALLOW_FRAME _Pragma("GCC diagnostic ignored \"-Wframe-larger-than=\"")  // The reason is at each use.
+#define TAKT_ALLOW_STACK _Pragma("GCC diagnostic ignored \"-Wstack-usage=\"")        // The same.
+#define TAKT_LARGE_FRAME_BEGIN TAKT_PUSH_FRAME TAKT_ALLOW_FRAME TAKT_ALLOW_STACK
+#define TAKT_LARGE_FRAME_END _Pragma("GCC diagnostic pop")
+#else
+#define TAKT_LARGE_FRAME_BEGIN
+#define TAKT_LARGE_FRAME_END
+#endif
+
 namespace takt {
 
 /// Size of a destructive-interference unit on the supported targets: 64 bytes on x86-64 and AArch64,

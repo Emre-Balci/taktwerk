@@ -17,7 +17,7 @@ namespace takt {
 
 /// Tells the CPU the caller is spinning: reduces power and pipeline flushes, and yields the core
 /// to a sibling hyper-thread. It does not yield to the OS scheduler.
-inline void cpu_relax() noexcept {
+inline void cpu_relax() noexcept TAKT_NONBLOCKING {
 #if defined(__x86_64__) || defined(__i386__)
     __builtin_ia32_pause();
 #elif defined(__aarch64__)

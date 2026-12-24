@@ -128,7 +128,7 @@ Status purge(const HANDLE handle, const DWORD flags) noexcept {
 }  // namespace
 
 SerialPort::~SerialPort() {
-    static_cast<void>(close());
+    static_cast<void>(close());  // As in the destructor: call close() before to learn of an error.
 }
 
 SerialPort::SerialPort(SerialPort&& other) noexcept : descriptor_{other.descriptor_}, event_{other.event_} {
@@ -138,7 +138,7 @@ SerialPort::SerialPort(SerialPort&& other) noexcept : descriptor_{other.descript
 
 SerialPort& SerialPort::operator=(SerialPort&& other) noexcept {
     if (this != &other) {
-        static_cast<void>(close());
+        static_cast<void>(close());  // As in the destructor: call close() before to learn of an error.
         descriptor_ = other.descriptor_;
         event_ = other.event_;
         other.descriptor_ = kInvalidNativeHandle;
@@ -186,10 +186,10 @@ Status SerialPort::open(const char* const path, const SerialOptions& options) no
         event_ = event;
     } else {
         if (event != nullptr) {
-            static_cast<void>(::CloseHandle(event));
+            static_cast<void>(::CloseHandle(event));  // Nothing could be done about an error.
         }
         if (handle != INVALID_HANDLE_VALUE) {
-            static_cast<void>(::CloseHandle(handle));
+            static_cast<void>(::CloseHandle(handle));  // Nothing could be done about an error.
         }
     }
     return status;
@@ -200,7 +200,7 @@ Status SerialPort::close() noexcept {
     if (is_open()) {
         // The handle is released even when CloseHandle() reports an error; never retry.
         status = (::CloseHandle(descriptor_) != FALSE) ? Status::kOk : detail::last_win32_error();
-        static_cast<void>(::CloseHandle(event_));
+        static_cast<void>(::CloseHandle(event_));  // Nothing could be done about an error.
         descriptor_ = kInvalidNativeHandle;
         event_ = nullptr;
     }

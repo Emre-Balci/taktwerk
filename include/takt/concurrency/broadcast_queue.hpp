@@ -168,9 +168,9 @@ public:
     /// Producer only (exactly one thread). Publishes a copy of @p value with sequence number
     /// published(); once the queue is full, it replaces the oldest message. Wait-free: a constant
     /// number of steps, whatever the consumers do.
-    void publish(const T& value) noexcept {
+    void publish(const T& value) noexcept TAKT_NONBLOCKING {
         std::array<Word, kWordCount> words{};
-        static_cast<void>(std::memcpy(words.data(), &value, sizeof(T)));
+        static_cast<void>(std::memcpy(words.data(), &value, sizeof(T)));  // memcpy returns its first argument.
 
         const std::uint64_t sequence{published_.load(std::memory_order_relaxed)};  // Only this thread stores it.
         Slot& slot{slots_[index_of(sequence)]};
@@ -194,7 +194,7 @@ public:
 
     /// Any thread, usually the consumer's own. A cursor at the next message to be published: the
     /// consumer receives only messages published from now on.
-    [[nodiscard]] BroadcastCursor subscribe() const noexcept {
+    [[nodiscard]] BroadcastCursor subscribe() const noexcept TAKT_NONBLOCKING {
         return BroadcastCursor{published_.load(std::memory_order_acquire)};
     }
 
@@ -204,7 +204,7 @@ public:
     /// @return kOk with the number of messages skipped before this one (lost); kEmpty if the next
     ///         message has not been published yet; kRetry if the producer overwrote the message on
     ///         every attempt. @p out and @p cursor are changed only with kOk.
-    [[nodiscard]] BroadcastRead try_read(BroadcastCursor& cursor, T& out) const noexcept {
+    [[nodiscard]] BroadcastRead try_read(BroadcastCursor& cursor, T& out) const noexcept TAKT_NONBLOCKING {
         BroadcastRead result{BroadcastReadStatus::kRetry, 0U};
         std::array<Word, kWordCount> words{};
         std::uint64_t target{cursor.next};
@@ -244,6 +244,7 @@ public:
 private:
     struct alignas(kCacheLineSize) Slot final {
         std::atomic<std::uint64_t> tag{0U};
+        static_assert(std::atomic<Word>::is_always_lock_free, "an atomic with a lock could block");
         std::array<std::atomic<Word>, kWordCount> words{};
     };
 

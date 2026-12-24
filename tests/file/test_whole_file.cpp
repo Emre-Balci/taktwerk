@@ -280,7 +280,7 @@ TEST_CASE(whole_file_atomic_replacement_is_never_torn) {
     takt::Status first_error{takt::Status::kOk};
     std::string first_torn{};
     std::thread reader{[&]() {
-        while (writing.load()) {
+        do {  // At least once: on a busy machine the writers can be done before this thread starts.
             std::array<std::uint8_t, 4096U> buffer{};
             const takt::Result<std::size_t> count{takt::read_file(path.c_str(), buffer)};
             const std::string seen{count.has_value()
@@ -294,7 +294,7 @@ TEST_CASE(whole_file_atomic_replacement_is_never_torn) {
                 first_torn = seen;
             }
             torn += whole ? 0U : 1U;
-        }
+        } while (writing.load());
     }};
     for (std::thread& writer : writers) {
         writer.join();

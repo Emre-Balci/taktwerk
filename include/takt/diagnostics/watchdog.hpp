@@ -33,12 +33,12 @@ public:
     Heartbeat& operator=(Heartbeat&&) = delete;
 
     /// Supervised thread only. Pass the time the cycle already read to avoid a second clock read.
-    void beat(const TimePoint now = MonotonicClock::now()) noexcept {
+    void beat(const TimePoint now = MonotonicClock::now()) noexcept TAKT_NONBLOCKING {
         last_beat_ns_.store(now.time_since_epoch().count(), std::memory_order_release);
     }
 
     /// Any thread. @return the time of the last beat, or TimePoint::min() before the first one.
-    [[nodiscard]] TimePoint last_beat() const noexcept {
+    [[nodiscard]] TimePoint last_beat() const noexcept TAKT_NONBLOCKING {
         return TimePoint{Duration{last_beat_ns_.load(std::memory_order_acquire)}};
     }
 

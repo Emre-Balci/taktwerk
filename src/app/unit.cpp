@@ -15,7 +15,7 @@ static_assert(std::atomic<UnitState>::is_always_lock_free, "std::atomic<UnitStat
 
 Unit::Unit(const std::string_view name) noexcept {
     TAKT_ASSERT(is_valid_name(name));
-    static_cast<void>(name_.assign(name));
+    static_cast<void>(name_.assign(name));  // It fits: is_valid_name() checks the length.
 }
 
 Unit::~Unit() {

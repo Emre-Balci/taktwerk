@@ -100,7 +100,7 @@ TaskState Task::state() const noexcept {
 }
 
 void Task::cancel() noexcept {
-    static_cast<void>(control_.word.fetch_or(kCancelBit, std::memory_order_acq_rel));
+    static_cast<void>(control_.word.fetch_or(kCancelBit, std::memory_order_acq_rel));  // The old value is not needed.
 }
 
 bool Task::cancel_requested() const noexcept {

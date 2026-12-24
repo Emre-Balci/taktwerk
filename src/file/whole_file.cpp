@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <type_traits>
 
+#include "takt/core/config.hpp"
 #include "takt/containers/span.hpp"
 #include "takt/core/status.hpp"
 #include "takt/file/file.hpp"
@@ -38,9 +39,11 @@ constexpr std::uint32_t kMaxTemporaryNames{8U};
 // (MISRA C++:2023 Rule 7.0.3).
 constexpr std::array<char, 10U> kDigitChars{{'0', '1', '2', '3', '4', '5', '6', '7', '8', '9'}};
 
+static_assert(std::atomic<std::uint32_t>::is_always_lock_free, "an atomic with a lock could block");
 // Distinguishes the temporary files of concurrent calls in one process; the process id
 // distinguishes processes. The only state shared between calls.
-std::atomic<std::uint32_t> g_temporary_counter{0U};  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables): a process-wide counter
+std::atomic<std::uint32_t> g_temporary_counter{0U};
 
 // read_text_file() reads chars through a byte view, which is valid because std::uint8_t is unsigned
 // char, which may access the bytes of any object.
@@ -87,7 +90,7 @@ Result<std::size_t> read_to_end(File& file, const Span<std::uint8_t> buffer) noe
 #if defined(_WIN32)
     return (path.size() >= 2U) && (path[1U] == ':');
 #else
-    static_cast<void>(path);
+    static_cast<void>(path);  // Not used in this branch.
     return false;
 #endif
 }
@@ -254,6 +257,8 @@ Status write_file(const char* const path, const Span<const std::uint8_t> content
     return is_ok(status) ? closed : status;
 }
 
+// Two paths of up to 4 KiB: files are for the initialisation phase and for threads with an ordinary stack.
+TAKT_LARGE_FRAME_BEGIN
 Status write_file_atomically(const char* const path, const Span<const std::uint8_t> contents,
                              const std::uint32_t permissions) noexcept {
     const Result<std::size_t> length{atomic_path_length(path)};
@@ -288,5 +293,6 @@ Status write_file_atomically(const char* const path, const Span<const std::uint8
     }
     return status;
 }
+TAKT_LARGE_FRAME_END
 
 }  // namespace takt

@@ -36,6 +36,7 @@ class CpuSet final {
 public:
     static constexpr std::size_t kMaxCpus{1024U};
 
+    /// The set of one CPU. A @p cpu that add() refuses gives an empty set, which means no affinity in a ThreadConfig.
     [[nodiscard]] static CpuSet single(std::size_t cpu) noexcept;
 
     /// @return kInvalidArgument if @p cpu >= kMaxCpus.
