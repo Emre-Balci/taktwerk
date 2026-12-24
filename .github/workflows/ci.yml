@@ -1,0 +1,122 @@
+# Builds and tests the presets of CMakePresets.json on hosted runners. The macOS job is the only place
+# where the __APPLE__ code is compiled and run (see AGENTS.md).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Linux ${{ matrix.preset }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [gcc-debug, gcc-release, clang-debug, clang-release, asan, tsan, portable, gcc-release-32]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: sudo apt-get update && sudo apt-get install -y ninja-build clang libcurl4-openssl-dev g++-multilib
+      # The sanitizers of older Clang releases cannot map their shadow memory with the kernel's default
+      # address space randomisation.
+      - name: Lower address space randomisation for the sanitizers
+        run: sudo sysctl vm.mmap_rnd_bits=28
+      - name: Configure
+        run: cmake --preset ${{ matrix.preset }}
+      - name: Build
+        run: cmake --build --preset ${{ matrix.preset }}
+      - name: Test
+        run: ctest --preset ${{ matrix.preset }}
+
+  # Not required yet: the tidy preset is clean with clang-tidy 10 and 18.1.8, but this runner's 18.1.x has not run it.
+  tidy:
+    name: clang-tidy
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: sudo apt-get update && sudo apt-get install -y ninja-build clang clang-tidy libcurl4-openssl-dev
+      - name: Configure
+        run: cmake --preset tidy
+      - name: Build
+        run: cmake --build --preset tidy
+
+  android:
+    name: Android ${{ matrix.preset }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [android-arm64, android-x86_64]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: sudo apt-get update && sudo apt-get install -y ninja-build
+      - name: Use the runner's newest NDK
+        run: echo "ANDROID_NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
+      - name: Configure
+        run: cmake --preset ${{ matrix.preset }}
+      - name: Build
+        run: cmake --build --preset ${{ matrix.preset }}
+      # The x86_64 executables are static, so they run on the host with bionic.
+      - name: Test
+        if: matrix.preset == 'android-x86_64'
+        run: ctest --preset android-x86_64
+
+  windows:
+    name: Windows ${{ matrix.preset }}
+    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [msvc-debug, msvc-release, msvc-asan]
+    steps:
+      - uses: actions/checkout@v4
+      # Puts cl and Ninja of Visual Studio 2022 on the path (vcvars64.bat).
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Configure
+        run: cmake --preset ${{ matrix.preset }}
+      - name: Build
+        run: cmake --build --preset ${{ matrix.preset }}
+      - name: Test
+        run: ctest --preset ${{ matrix.preset }}
+
+  macos:
+    name: macOS ${{ matrix.preset }}
+    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [macos-debug, macos-release]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: brew install ninja
+      - name: Configure
+        run: cmake --preset ${{ matrix.preset }}
+      - name: Build
+        run: cmake --build --preset ${{ matrix.preset }}
+      - name: Test
+        run: ctest --preset ${{ matrix.preset }}
+
+  ios:
+    name: iOS (build only)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake --preset ios
+      - name: Build
+        run: cmake --build --preset ios

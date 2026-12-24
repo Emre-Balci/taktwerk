@@ -1,0 +1,109 @@
+# clang-tidy approximates a subset of MISRA C++:2023 / AUTOSAR rules. It is NOT a MISRA checker;
+# compliance must be confirmed with a qualified tool. Documented deviations are listed in README.md.
+Checks: >
+  -*,
+  bugprone-*,
+  cert-*,
+  clang-analyzer-*,
+  concurrency-*,
+  cppcoreguidelines-*,
+  hicpp-*,
+  misc-*,
+  modernize-*,
+  performance-*,
+  portability-*,
+  readability-*,
+  -bugprone-easily-swappable-parameters,
+  -cppcoreguidelines-avoid-magic-numbers,
+  -cppcoreguidelines-pro-bounds-constant-array-index,
+  -cppcoreguidelines-pro-type-reinterpret-cast,
+  -cppcoreguidelines-pro-bounds-pointer-arithmetic,
+  -cppcoreguidelines-owning-memory,
+  -cppcoreguidelines-avoid-do-while,
+  -misc-include-cleaner,
+  -misc-non-private-member-variables-in-classes,
+  -modernize-use-trailing-return-type,
+  -readability-identifier-length,
+  -readability-magic-numbers,
+  -bugprone-branch-clone,
+  -clang-analyzer-optin.performance.Padding,
+  -cppcoreguidelines-macro-usage,
+  -cppcoreguidelines-pro-bounds-array-to-pointer-decay,
+  -cppcoreguidelines-non-private-member-variables-in-classes,
+  -cppcoreguidelines-pro-type-vararg,
+  -hicpp-signed-bitwise,
+  -modernize-unary-static-assert,
+  -modernize-use-equals-delete,
+  -readability-avoid-const-params-in-decls,
+  -readability-make-member-function-const,
+  -cert-oop54-cpp,
+  -hicpp-deprecated-headers,
+  -hicpp-invalid-access-moved,
+  -hicpp-member-init,
+  -hicpp-no-array-decay,
+  -hicpp-uppercase-literal-suffix,
+  -hicpp-use-equals-delete,
+  -hicpp-vararg,
+  -misc-use-anonymous-namespace,
+  -cert-err33-c,
+  -cppcoreguidelines-macro-to-enum,
+  -modernize-macro-to-enum,
+  -cppcoreguidelines-avoid-non-const-global-variables,
+  -readability-simplify-boolean-expr,
+  -clang-analyzer-optin.core.EnumCastOutOfRange,
+  -readability-use-concise-preprocessor-directives
+
+# Why the checks after readability-magic-numbers are off:
+# - bugprone-branch-clone: else-if chains give the same Status for different conditions on purpose.
+# - clang-analyzer-optin.performance.Padding: members are aligned to kCacheLineSize against false sharing.
+# - cppcoreguidelines-macro-usage: TAKT_ASSERT and the config and version macros must be macros.
+# - cppcoreguidelines-pro-bounds-array-to-pointer-decay: string literals are passed as const char* (printf,
+#   LogArgument).
+# - cppcoreguidelines-non-private-member-variables-in-classes: alias of the misc- check above.
+# - cppcoreguidelines-pro-type-vararg: C APIs are variadic (printf, curl_easy_setopt, ioctl, fcntl).
+# - hicpp-signed-bitwise: the OS flag macros (FE_*, O_*, PROT_*) are int; their values are positive.
+# - modernize-unary-static-assert: static_assert keeps its message.
+# - modernize-use-equals-delete: copy and move are deleted in the protected section on purpose.
+# - readability-avoid-const-params-in-decls: clang-tidy 10 reports const parameters of inline definitions.
+# - readability-make-member-function-const: methods that do I/O on a handle stay non-const.
+# - misc-use-anonymous-namespace: TEST_CASE defines a static function (tests only).
+# - cert-err33-c: tests and examples print with printf and ignore its result.
+# - cppcoreguidelines-macro-to-enum, modernize-macro-to-enum: TAKT_VERSION_* must stay macros (the
+#   preprocessor compares them, and the header is generated).
+# - cppcoreguidelines-avoid-non-const-global-variables: the tests keep their registry and counters in globals.
+# - readability-simplify-boolean-expr: it fires on conditions inside CHECK(...) and cannot fix a macro argument.
+# - clang-analyzer-optin.core.EnumCastOutOfRange: the tests cast invalid values on purpose to test the error path.
+# - readability-use-concise-preprocessor-directives (clang-tidy 21): the code writes `#if defined(X)`, never
+#   `#ifdef X`, so that every condition reads the same whether it tests one macro or several.
+# - cert-oop54-cpp and the hicpp- checks: aliases of bugprone-, cppcoreguidelines-, modernize- and
+#   readability- checks that are on, so each finding is reported once.
+
+WarningsAsErrors: '*'
+
+HeaderFilterRegex: '.*/(include|src)/takt/.*'
+
+CheckOptions:
+  - { key: readability-identifier-naming.NamespaceCase,          value: lower_case }
+  - { key: readability-identifier-naming.ClassCase,              value: CamelCase }
+  - { key: readability-identifier-naming.StructCase,             value: CamelCase }
+  - { key: readability-identifier-naming.EnumCase,               value: CamelCase }
+  - { key: readability-identifier-naming.EnumConstantCase,       value: aNy_CasE }  # k1200: digits after the k
+  - { key: readability-identifier-naming.EnumConstantPrefix,     value: k }
+  - { key: readability-identifier-naming.FunctionCase,           value: lower_case }
+  - { key: readability-identifier-naming.MethodCase,             value: lower_case }
+  - { key: readability-identifier-naming.VariableCase,           value: lower_case }
+  - { key: readability-identifier-naming.ParameterCase,          value: lower_case }
+  - { key: readability-identifier-naming.PrivateMemberCase,      value: lower_case }
+  - { key: readability-identifier-naming.PrivateMemberSuffix,    value: _ }
+  - { key: readability-identifier-naming.ConstexprVariableCase,  value: CamelCase }
+  - { key: readability-identifier-naming.ConstexprVariablePrefix, value: k }
+  - { key: readability-identifier-naming.TemplateParameterCase,  value: CamelCase }
+  - { key: readability-identifier-naming.GlobalConstantCase,     value: CamelCase }
+  - { key: readability-identifier-naming.GlobalConstantPrefix,   value: k }
+  - { key: readability-identifier-naming.ClassMemberCase,        value: lower_case }
+  - { key: readability-identifier-naming.ClassMemberSuffix,      value: _ }
+  - { key: readability-function-cognitive-complexity.Threshold,  value: 25 }
+  - { key: readability-function-cognitive-complexity.IgnoreMacros, value: true }
+  - { key: misc-const-correctness.AnalyzeReferences,            value: false }
+  # clang-tidy 21 also asks for pointers to const, including where the code moves from or destroys the pointee.
+  - { key: misc-const-correctness.AnalyzePointers,              value: false }

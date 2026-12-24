@@ -1,0 +1,12 @@
+/// @file version.hpp
+/// @brief Version of the takt library, from the project() version.
+
+#ifndef TAKT_CORE_VERSION_HPP
+#define TAKT_CORE_VERSION_HPP
+
+#define TAKT_VERSION_MAJOR @PROJECT_VERSION_MAJOR@
+#define TAKT_VERSION_MINOR @PROJECT_VERSION_MINOR@
+#define TAKT_VERSION_PATCH @PROJECT_VERSION_PATCH@
+#define TAKT_VERSION_STRING "@PROJECT_VERSION@"
+
+#endif  // TAKT_CORE_VERSION_HPP
