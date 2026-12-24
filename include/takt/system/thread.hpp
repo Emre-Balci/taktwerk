@@ -64,7 +64,7 @@ struct ThreadConfig final {
 };
 
 /// Applies a policy and priority to the calling thread.
-/// SCHED_FIFO / SCHED_RR need CAP_SYS_NICE or an RLIMIT_RTPRIO grant (see README); on Windows, macOS
+/// SCHED_FIFO / SCHED_RR need CAP_SYS_NICE or an RLIMIT_RTPRIO grant (see docs/GUIDE.md); on Windows, macOS
 /// and iOS they are kNotSupported, and kOther sets the normal thread priority.
 Status set_current_thread_scheduling(SchedPolicy policy, std::int32_t priority) noexcept;
 

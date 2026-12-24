@@ -9,7 +9,7 @@
 ///      It also supervises the RT loop through a heartbeat and a watchdog.
 ///
 /// Usage: rt_periodic_loop [cpu] [cycles]
-/// For SCHED_FIFO run as root, with CAP_SYS_NICE, or with an rtprio limit (see README). Windows has
+/// For SCHED_FIFO run as root, with CAP_SYS_NICE, or with an rtprio limit (see docs/GUIDE.md). Windows has
 /// no real-time policies: there the loop runs with the normal thread priority.
 
 #include <atomic>

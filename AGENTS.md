@@ -5,7 +5,7 @@ These notes are for every agent working on this repository.
 
 A C++17 real-time foundation library for Linux that also builds and runs on Windows (MSVC), Android
 (64-bit, API level 28+), macOS and iOS. It is the base for automotive and trading projects. See
-README.md for the components and the rules.
+docs/GUIDE.md for the components and the rules.
 
 ## Layout
 The project builds three libraries whose headers share the include root, grouped by purpose in
@@ -23,7 +23,7 @@ Sources mirror the groups in `src/<group>/` (internal helpers of `takt-base` in 
 tests in `tests/<group>/`. A new component goes in the matching group and is added to its library in
 `CMakeLists.txt`, to its test program in `tests/CMakeLists.txt` (`takt_base_tests` or
 `takt_tests`, or `takt_net_tests` for `net`), to its umbrella header (`include/takt/base.hpp`,
-`include/takt/takt.hpp` or `include/takt/net.hpp`) and to the README tables. A new group of
+`include/takt/takt.hpp` or `include/takt/net.hpp`) and to the tables in `docs/GUIDE.md`. A new group of
 `takt` also goes into `TAKT_GROUPS` in `CMakeLists.txt`. `takt-base` never includes a header of
 `takt` or `takt-net`: the `takt_base_layering` test fails if one of its files does.
 
@@ -38,14 +38,14 @@ unchanged when adding Windows code, and document every Windows difference in the
 
 Android is Linux with bionic in place of glibc, so it takes the POSIX code; where bionic lacks a call
 (`pthread_setaffinity_np`, `feenableexcept`), an `#if defined(__ANDROID__)` block (or a check for
-`__GLIBC__`) says what it does instead, and the header and the README's Android table say so too.
+`__GLIBC__`) says what it does instead, and the header and the guide's Android table say so too.
 
 macOS and iOS (`__APPLE__`) take the POSIX code too, but lack calls of Linux beyond POSIX. Where
 portable POSIX code can stand in (`poll` for `ppoll`, `nanosleep` for `clock_nanosleep`, touching
 pages for `MAP_POPULATE`), it is chosen by `TAKT_LINUX_API` (`core/config.hpp`), so that the
 `portable` preset (`TAKT_PORTABLE_POSIX`) runs it on Linux under the tests. Apple's own calls
 (`F_FULLFSYNC`, `F_PREALLOCATE`, `pthread_setname_np(name)`) are in `#if defined(__APPLE__)`
-blocks. There is no Mac here: those blocks are only reviewed, and the README's table lists them.
+blocks. There is no Mac here: those blocks are only reviewed, and the guide's table lists them.
 
 ## Non-negotiable rules for library code (`include/`, `src/`)
 - No heap allocation on the RT path: no `new`, `std::vector`, `std::string`, `std::function`
@@ -64,7 +64,7 @@ blocks. There is no Mac here: those blocks are only reviewed, and the README's t
   Float→int conversions go through `saturating_cast`/`saturating_round`.
 - MISRA C++:2023 style: fixed-width types, brace-init, explicit casts, `final` classes,
   `[[nodiscard]]`, and braces on every branch. Any new deviation gets a
-  `// Deviation (MISRA C++:2023 Rule X.Y.Z): reason` comment and a row in the README table.
+  `// Deviation (MISRA C++:2023 Rule X.Y.Z): reason` comment and a row in the table of `docs/GUIDE.md`.
 - Match the existing style: 4-space indent, 120 columns, `lower_case` functions,
   `CamelCase` types, `kConstant`, `member_`.
 

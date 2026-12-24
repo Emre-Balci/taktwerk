@@ -1,5 +1,5 @@
 # clang-tidy approximates a subset of MISRA C++:2023 / AUTOSAR rules. It is NOT a MISRA checker;
-# compliance must be confirmed with a qualified tool. Documented deviations are listed in README.md.
+# compliance must be confirmed with a qualified tool. Documented deviations are listed in docs/GUIDE.md.
 Checks: >
   -*,
   bugprone-*,
