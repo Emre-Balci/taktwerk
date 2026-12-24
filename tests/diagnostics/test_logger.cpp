@@ -169,8 +169,8 @@ TEST_CASE(logger_text_arguments) {
     CHECK(message("<{}>", "") == "<>");
 
     // Text is copied: changing the source after the record was made does not change the record.
-    char mutable_text[] =
-        "before";  // NOLINT(cppcoreguidelines-avoid-c-arrays,hicpp-avoid-c-arrays,modernize-avoid-c-arrays)
+    // NOLINTNEXTLINE(cppcoreguidelines-avoid-c-arrays,hicpp-avoid-c-arrays,modernize-avoid-c-arrays)
+    char mutable_text[] = "before";
     const takt::LogRecord record{make_record(takt::LogLevel::kInfo, "{}", static_cast<const char*>(mutable_text))};
     mutable_text[0] = 'X';
     CHECK(format_line(record) == "12.000345120 INFO before\n");
