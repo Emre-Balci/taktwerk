@@ -16,16 +16,17 @@ right time*: control loops, trading systems, robots, anything with a deadline an
 
 *(Takt + Werk: German for "beat" + "works". Say it like a clock would.)*
 
+<p align="center">
+  <img src="docs/clockwork.svg" width="560" alt="A brass clock whose geared rim drives a train of smaller gears">
+</p>
+
 ```text
-        .-------.
-      .'   12    '.         On the real-time path:
-     /      |      \
-    |       |       |         no heap .......... new? never heard of her
-    | 9     o---- 3 |         no locks ......... nobody waits in line
-    |               |         no exceptions .... errors are values, not surprises
-     \             /          no endless loops . every loop has a limit
-      '.    6    .'
-        '-------'
+    On the real-time path:
+
+        no heap ............ new? never heard of her
+        no locks ........... nobody waits in line
+        no exceptions ...... errors are values, not surprises
+        no endless loops ... every loop has a limit
 ```
 
 ## What's in the box
