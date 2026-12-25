@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <ratio>
 
+#include "takt/core/config.hpp"
 #include "takt/core/status.hpp"
 #include "takt/numeric/integer.hpp"
 
@@ -38,14 +39,14 @@ public:
     using time_point = std::chrono::time_point<MonotonicClock, duration>;
     static constexpr bool is_steady{true};  // NOLINT(readability-identifier-naming): name the standard requires
 
-    [[nodiscard]] static time_point now() noexcept {
+    [[nodiscard]] static time_point now() noexcept TAKT_NONBLOCKING {
 #if defined(_WIN32)
         // steady_clock is QueryPerformanceCounter scaled to nanoseconds without overflow.
         return time_point{std::chrono::duration_cast<duration>(std::chrono::steady_clock::now().time_since_epoch())};
 #else
         timespec ts{};
-        // Cannot fail for a valid clock id and pointer.
-        static_cast<void>(::clock_gettime(CLOCK_MONOTONIC, &ts));
+        // Cannot fail for a valid clock id and pointer, and the vDSO serves it without a system call.
+        TAKT_TRUSTED_CALL(static_cast<void>(::clock_gettime(CLOCK_MONOTONIC, &ts));)
         return time_point{duration{(ts.tv_sec * kNanosPerSecond) + ts.tv_nsec}};
 #endif
     }

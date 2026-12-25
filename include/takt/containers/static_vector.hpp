@@ -191,7 +191,7 @@ private:
     void copy_from(const StaticVector& other) noexcept {
         static_assert(std::is_nothrow_copy_constructible_v<T>, "T must be nothrow copy-constructible");
         for (std::size_t i{0U}; i < other.size_; ++i) {
-            static_cast<void>(::new (slot(i)) T(*other.element(i)));
+            static_cast<void>(::new (slot(i)) T(*other.element(i)));  // element() gives access to the object.
             ++size_;
         }
     }
@@ -199,6 +199,7 @@ private:
     void move_from(StaticVector& other) noexcept {
         static_assert(std::is_nothrow_move_constructible_v<T>, "T must be nothrow move-constructible");
         for (std::size_t i{0U}; i < other.size_; ++i) {
+            // element() gives access to the object.
             static_cast<void>(::new (slot(i)) T(std::move(*other.element(i))));
             ++size_;
         }

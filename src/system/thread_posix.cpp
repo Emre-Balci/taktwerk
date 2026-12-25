@@ -100,7 +100,7 @@ public:
     ThreadAttributes() noexcept : valid_{::pthread_attr_init(&attr_) == 0} {}
     ~ThreadAttributes() {
         if (valid_) {
-            static_cast<void>(::pthread_attr_destroy(&attr_));
+            static_cast<void>(::pthread_attr_destroy(&attr_));  // Nothing could be done about an error.
         }
     }
     ThreadAttributes(const ThreadAttributes&) = delete;
@@ -229,7 +229,7 @@ Status RtThread::start(const ThreadConfig& config, const Entry entry, void* cons
         if (length > kMaxNameLength) {
             return Status::kInvalidArgument;
         }
-        static_cast<void>(std::memcpy(name_.data(), config.name, length));
+        static_cast<void>(std::memcpy(name_.data(), config.name, length));  // memcpy returns its first argument.
     }
 
     Status status{validate_priority(config.policy, config.priority)};
@@ -298,7 +298,7 @@ Status RtThread::join() noexcept {
 void* RtThread::trampoline(void* const self) noexcept {
     const RtThread* const thread{static_cast<const RtThread*>(self)};
     if (thread->name_[0U] != '\0') {
-        static_cast<void>(set_own_name(thread->name_.data()));
+        static_cast<void>(set_own_name(thread->name_.data()));  // Best effort: a thread without a name works the same.
     }
     thread->entry_(thread->context_);
     return nullptr;

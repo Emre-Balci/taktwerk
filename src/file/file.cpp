@@ -211,7 +211,8 @@ Status rename_posix(const wchar_t* const from, const wchar_t* const to) noexcept
     header.Flags = FILE_RENAME_FLAG_REPLACE_IF_EXISTS | FILE_RENAME_FLAG_POSIX_SEMANTICS;
     header.RootDirectory = nullptr;
     header.FileNameLength = static_cast<DWORD>(length * sizeof(wchar_t));
-    static_cast<void>(std::memcpy(request.data(), &header, kNameOffset));
+    static_cast<void>(std::memcpy(request.data(), &header, kNameOffset));  // memcpy returns its first argument.
+    // memcpy returns its first argument.
     static_cast<void>(std::memcpy(&request[kNameOffset], to, (length + 1U) * sizeof(wchar_t)));
 
     // Renaming needs DELETE access. FILE_FLAG_OPEN_REPARSE_POINT renames a symbolic link itself, and
@@ -226,7 +227,7 @@ Status rename_posix(const wchar_t* const from, const wchar_t* const to) noexcept
             const DWORD error{::GetLastError()};
             status = lacks_posix_semantics(error) ? Status::kNotSupported : detail::status_from_win32(error);
         }
-        static_cast<void>(::CloseHandle(source));
+        static_cast<void>(::CloseHandle(source));  // Nothing could be done about an error.
     }
     return status;
 }
@@ -248,7 +249,7 @@ Status remove_posix(const wchar_t* const path) noexcept {
             const DWORD error{::GetLastError()};
             status = lacks_posix_semantics(error) ? Status::kNotSupported : path_error(path, error);
         }
-        static_cast<void>(::CloseHandle(handle));
+        static_cast<void>(::CloseHandle(handle));  // Nothing could be done about an error.
     }
     return status;
 }
@@ -331,7 +332,7 @@ Status open_with_restart(const char* const path, const std::uint32_t flags, cons
     Status status{Status::kInterrupted};
     for (std::uint32_t attempt{0U}; attempt < kMaxInterruptRestarts; ++attempt) {
         // open(2) is variadic in C; it is the only way to open a file.
-        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg,hicpp-vararg)
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg,hicpp-vararg): variadic in C
         descriptor = ::open(path, static_cast<int>(flags), mode);
         if (descriptor >= 0) {
             status = Status::kOk;
@@ -383,6 +384,7 @@ std::uint32_t open_flags(const FileOptions& options) noexcept {
 
 File::~File() {
     if (is_open()) {
+        // A destructor cannot report an error: call close() to learn of it.
         static_cast<void>(close_handle(descriptor_));
     }
 }
@@ -393,7 +395,7 @@ File::File(File&& other) noexcept : descriptor_{other.descriptor_} {
 
 File& File::operator=(File&& other) noexcept {
     if (this != &other) {
-        static_cast<void>(close());
+        static_cast<void>(close());  // As in the destructor: call close() before to learn of an error.
         descriptor_ = other.descriptor_;
         other.descriptor_ = kInvalidNativeHandle;
     }
@@ -423,7 +425,7 @@ Status File::open(const char* const path, const FileOptions& options) noexcept {
             if (attempt > 0U) {
                 const DWORD wait{kOpenRetryWaitsMs[attempt - 1U]};
                 if (wait == kYieldOnly) {
-                    static_cast<void>(::SwitchToThread());
+                    static_cast<void>(::SwitchToThread());  // Also fine if no other thread is ready.
                 } else {
                     ::Sleep(wait);
                 }
@@ -612,8 +614,9 @@ Status File::write_all_at(const Span<const std::uint8_t> data, const std::uint64
 }
 
 // Not const: it changes the file position, which is state of the open file.
-Result<std::uint64_t> File::seek(const std::int64_t offset,  // NOLINT(readability-make-member-function-const)
-                                 const SeekOrigin origin) noexcept {
+Result<std::uint64_t> File::seek(
+    const std::int64_t offset,  // NOLINT(readability-make-member-function-const): see above
+    const SeekOrigin origin) noexcept {
 #if defined(_WIN32)
     DWORD whence{FILE_BEGIN};
     switch (origin) {
@@ -693,7 +696,8 @@ Status File::truncate(const std::uint64_t length) noexcept {
 }
 
 // Not const: it changes the file's size and allocation.
-Status File::preallocate(const std::uint64_t length) noexcept {  // NOLINT(readability-make-member-function-const)
+Status File::preallocate(
+    const std::uint64_t length) noexcept {  // NOLINT(readability-make-member-function-const): see above
     Status status{is_open() ? Status::kOk : Status::kInvalidArgument};
     if (is_ok(status) && (length > kMaxOffset)) {
         status = Status::kOutOfRange;
@@ -845,7 +849,7 @@ Result<bool> file_exists(const char* const path) noexcept {
         if (is_ok(wide.assign(path))) {
             const HANDLE handle{open_attributes(wide.c_str())};
             if (handle != INVALID_HANDLE_VALUE) {
-                static_cast<void>(::CloseHandle(handle));
+                static_cast<void>(::CloseHandle(handle));  // Nothing could be done about an error.
                 result = Result<bool>::success(true);
             } else {
                 const DWORD error{::GetLastError()};
@@ -891,7 +895,7 @@ Result<std::uint64_t> file_size(const char* const path) noexcept {
                 } else {
                     // A directory: keep kInvalidArgument.
                 }
-                static_cast<void>(::CloseHandle(handle));
+                static_cast<void>(::CloseHandle(handle));  // Nothing could be done about an error.
             }
         }
 #else
@@ -949,7 +953,7 @@ Status sync_directory(const char* const path) noexcept {
                 } else {
                     status = (::FlushFileBuffers(handle) != FALSE) ? Status::kOk : last_error();
                 }
-                static_cast<void>(::CloseHandle(handle));
+                static_cast<void>(::CloseHandle(handle));  // Nothing could be done about an error.
             }
         }
 #else
@@ -958,6 +962,7 @@ Status sync_directory(const char* const path) noexcept {
         status = open_with_restart(path, flags, 0U, descriptor);
         if (is_ok(status)) {
             File directory{};
+            // Cannot fail: directory is closed and the descriptor valid.
             static_cast<void>(directory.adopt(descriptor));
             status = directory.sync();
             const Status close_status{directory.close()};

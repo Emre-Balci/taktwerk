@@ -23,7 +23,7 @@ public:
     }
 
     /// Feeds one raw sample. @return the debounced state.
-    bool update(const bool raw) noexcept {
+    bool update(const bool raw) noexcept TAKT_NONBLOCKING {
         if (raw == state_) {
             pending_ = 0U;
         } else {
@@ -37,7 +37,7 @@ public:
         return state_;
     }
 
-    void reset(const bool state) noexcept {
+    void reset(const bool state) noexcept TAKT_NONBLOCKING {
         state_ = state;
         pending_ = 0U;
     }

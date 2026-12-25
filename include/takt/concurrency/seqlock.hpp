@@ -45,9 +45,9 @@ public:
     SeqLock& operator=(SeqLock&&) = delete;
 
     /// Writer only (a single thread).
-    void store(const T& value) noexcept {
+    void store(const T& value) noexcept TAKT_NONBLOCKING {
         std::array<Word, kWordCount> words{};
-        static_cast<void>(std::memcpy(words.data(), &value, sizeof(T)));
+        static_cast<void>(std::memcpy(words.data(), &value, sizeof(T)));  // memcpy returns its first argument.
 
         const std::size_t seq{sequence_.load(std::memory_order_relaxed)};
         sequence_.store(seq + 1U, std::memory_order_relaxed);  // Odd: write in progress.
@@ -59,7 +59,7 @@ public:
     }
 
     /// Any thread. @return false if every attempt overlapped a write (@p out is left untouched).
-    [[nodiscard]] bool try_load(T& out) const noexcept {
+    [[nodiscard]] bool try_load(T& out) const noexcept TAKT_NONBLOCKING {
         for (std::uint32_t attempt{0U}; attempt < MaxReadAttempts; ++attempt) {
             const std::size_t before{sequence_.load(std::memory_order_acquire)};
             if ((before & 1U) == 0U) {
@@ -89,6 +89,7 @@ public:
     }
 
 private:
+    static_assert(std::atomic<std::size_t>::is_always_lock_free, "an atomic with a lock could block");
     alignas(kCacheLineSize) std::atomic<std::size_t> sequence_{0U};
     std::array<std::atomic<Word>, kWordCount> data_{};
 };

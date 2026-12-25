@@ -6,6 +6,7 @@
 
 #include <chrono>
 
+#include "takt/core/config.hpp"
 #include "takt/time/clock.hpp"
 
 namespace takt {
@@ -30,7 +31,8 @@ public:
 
     /// The deadline @p timeout after @p now. A zero or negative timeout gives a deadline that has
     /// expired, and a timeout too large for the clock gives never().
-    [[nodiscard]] static Deadline after(const Duration timeout, const TimePoint now = MonotonicClock::now()) noexcept {
+    [[nodiscard]] static Deadline after(const Duration timeout,
+                                        const TimePoint now = MonotonicClock::now()) noexcept TAKT_NONBLOCKING {
         Deadline deadline{now};
         if (timeout > Duration::zero()) {
             // TimePoint::max() - timeout cannot overflow for a positive timeout.
@@ -54,12 +56,12 @@ public:
     }
 
     /// @return true once @p now has reached the deadline.
-    [[nodiscard]] bool expired(const TimePoint now = MonotonicClock::now()) const noexcept {
+    [[nodiscard]] bool expired(const TimePoint now = MonotonicClock::now()) const noexcept TAKT_NONBLOCKING {
         return (!is_never()) && (now >= time_);
     }
 
     /// @return the time left until the deadline, zero once it has expired; Duration::max() for never().
-    [[nodiscard]] Duration remaining(const TimePoint now = MonotonicClock::now()) const noexcept {
+    [[nodiscard]] Duration remaining(const TimePoint now = MonotonicClock::now()) const noexcept TAKT_NONBLOCKING {
         Duration left{Duration::zero()};
         if (is_never()) {
             left = Duration::max();

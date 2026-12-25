@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <limits>
 
+#include "takt/core/config.hpp"
 #include "takt/time/clock.hpp"
 
 namespace takt {
@@ -25,7 +26,7 @@ class LatencyHistogram final {
     static_assert(BucketWidthNs > 0, "BucketWidthNs must be positive");
 
 public:
-    void record(const std::int64_t latency_ns) noexcept {
+    void record(const std::int64_t latency_ns) noexcept TAKT_NONBLOCKING {
         const std::int64_t value{(latency_ns < 0) ? 0 : latency_ns};
         const std::uint64_t bucket{static_cast<std::uint64_t>(value / BucketWidthNs)};
         const std::size_t index{(bucket >= BucketCount) ? (BucketCount - 1U) : static_cast<std::size_t>(bucket)};
@@ -36,7 +37,7 @@ public:
         max_ns_ = (value > max_ns_) ? value : max_ns_;
     }
 
-    void record(const Duration latency) noexcept {
+    void record(const Duration latency) noexcept TAKT_NONBLOCKING {
         record(latency.count());
     }
 

@@ -146,7 +146,12 @@ TEST_CASE(task_executor_runs_jobs_on_workers) {
     CHECK(statistics.runs == 1U);
     CHECK(statistics.failures == 1U);
     CHECK(statistics.last_status == takt::Status::kTimeout);
-    CHECK(executor.heartbeat(1U).last_beat() != takt::TimePoint::max());  // The workers beat.
+    // The workers beat. The first one may have run all jobs before the second one starts.
+    const takt::Deadline deadline{takt::Deadline::after(std::chrono::seconds{10})};
+    while ((executor.heartbeat(1U).last_beat() == takt::TimePoint::max()) && (!deadline.expired())) {
+        static_cast<void>(takt::sleep_for(std::chrono::milliseconds{1}));
+    }
+    CHECK(executor.heartbeat(1U).last_beat() != takt::TimePoint::max());
     CHECK(executor.stop() == takt::Status::kOk);
     CHECK(!executor.running());
     CHECK(executor.heartbeat(0U).last_beat() == takt::TimePoint::max());  // Parked again.

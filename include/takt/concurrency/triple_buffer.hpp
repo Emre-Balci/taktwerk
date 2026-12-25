@@ -46,7 +46,7 @@ public:
     TripleBuffer& operator=(TripleBuffer&&) = delete;
 
     /// Writer only. Publishes a copy of @p value. Never waits for the reader.
-    void write(const T& value) noexcept {
+    void write(const T& value) noexcept TAKT_NONBLOCKING {
         slots_[write_index_].value = value;
         publish();
     }
@@ -54,12 +54,12 @@ public:
     /// Writer only. In-place access to the slot the next publish() hands over, to avoid a copy of
     /// a large T. The slot holds an older value, not necessarily the last one written, so
     /// overwrite every field before publishing.
-    [[nodiscard]] T& write_buffer() noexcept {
+    [[nodiscard]] T& write_buffer() noexcept TAKT_NONBLOCKING {
         return slots_[write_index_].value;
     }
 
     /// Writer only. Publishes the contents of write_buffer().
-    void publish() noexcept {
+    void publish() noexcept TAKT_NONBLOCKING {
         // Release: the slot contents become visible with the index. Acquire: the slot taken back
         // is no longer read by the reader.
         const std::uint32_t previous{middle_.exchange(write_index_ | kFreshBit, std::memory_order_acq_rel)};
@@ -68,7 +68,7 @@ public:
 
     /// Reader only. Takes the newest published value, if one arrived since the last call.
     /// @return true if read() now returns a newer value.
-    bool update() noexcept {
+    bool update() noexcept TAKT_NONBLOCKING {
         bool updated{false};
         if ((middle_.load(std::memory_order_relaxed) & kFreshBit) != 0U) {
             const std::uint32_t previous{middle_.exchange(read_index_, std::memory_order_acq_rel)};
@@ -80,7 +80,7 @@ public:
 
     /// Reader only. The value taken by the last update() (T{} before the first publish).
     /// The reference stays valid and unchanged until the next update().
-    [[nodiscard]] const T& read() const noexcept {
+    [[nodiscard]] const T& read() const noexcept TAKT_NONBLOCKING {
         return slots_[read_index_].value;
     }
 

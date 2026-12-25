@@ -44,12 +44,18 @@ if(TAKT_BUILD_FUZZERS AND NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
     message(FATAL_ERROR "TAKT_BUILD_FUZZERS needs Clang (libFuzzer), not ${CMAKE_CXX_COMPILER_ID}")
 endif()
 
-set(CMAKE_CXX_STANDARD 17)
-set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(CMAKE_CXX_EXTENSIONS OFF)
+# The merge gate in the submodule hemmwerk builds everything with its own frozen flags. It turns this on
+# itself (gate/gate.toml); no other build needs the submodule.
+option(TAKT_HEMMWERK "Build with the frozen flags of the merge gate, for its checks" OFF)
+
+if(NOT TAKT_HEMMWERK)  # the frozen flags contain -std=c++17
+    set(CMAKE_CXX_STANDARD 17)
+    set(CMAKE_CXX_STANDARD_REQUIRED ON)
+    set(CMAKE_CXX_EXTENSIONS OFF)
+endif()
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+if(NOT TAKT_HEMMWERK AND NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE RelWithDebInfo CACHE STRING "Build type" FORCE)
 endif()
 
@@ -61,7 +67,18 @@ if(MSVC AND (NOT TAKT_ENABLE_EXCEPTIONS))
 endif()
 
 include(GNUInstallDirs)
-include(cmake/TaktOptions.cmake)
+if(TAKT_HEMMWERK)
+    include(hemmwerk/cmake/FrozenBuild.cmake)
+    add_library(takt_options INTERFACE)
+    add_library(takt::options ALIAS takt_options)
+    target_link_libraries(takt_options INTERFACE product_flags)
+    set(TAKT_TEST_OPTIONS test_flags)
+    set(TAKT_INSTALL OFF)
+    set(TAKT_BUILD_FUZZERS ${RT_BUILD_FUZZERS})
+else()
+    include(cmake/TaktOptions.cmake)
+    set(TAKT_TEST_OPTIONS takt::options)
+endif()
 
 find_package(Threads REQUIRED)
 
@@ -197,6 +214,11 @@ endif()
 
 if(TAKT_BUILD_FUZZERS)
     add_subdirectory(fuzz)
+endif()
+
+if(TAKT_HEMMWERK)
+    # What the gate checks as code that ships.
+    add_custom_target(product DEPENDS takt-base takt)
 endif()
 
 if(TAKT_INSTALL)

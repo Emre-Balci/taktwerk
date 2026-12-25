@@ -14,6 +14,17 @@
 #include "detail/win32.hpp"
 #endif
 
+// In a build with RealtimeSanitizer, a failed assertion must still print its message before the program ends.
+#ifdef __has_feature
+#if __has_feature(realtime_sanitizer)
+#include <sanitizer/rtsan_interface.h>
+#define TAKT_ALLOW_BLOCKING() __rtsan_disable()
+#endif
+#endif
+#ifndef TAKT_ALLOW_BLOCKING
+#define TAKT_ALLOW_BLOCKING() static_cast<void>(0)  // Nothing to switch off.
+#endif
+
 namespace takt {
 namespace {
 
@@ -27,11 +38,12 @@ void write_stderr(const char* const text) noexcept {
     if (text != nullptr) {
 #if defined(_WIN32)
         DWORD written{0U};
+        // There is no other place to report a failed write to.
         static_cast<void>(::WriteFile(::GetStdHandle(STD_ERROR_HANDLE), text, detail::transfer_count(std::strlen(text)),
                                       &written, nullptr));
 #else
         const ssize_t written{::write(STDERR_FILENO, text, std::strlen(text))};
-        static_cast<void>(written);
+        static_cast<void>(written);  // There is no other place to report a failed write to.
 #endif
     }
 }
@@ -58,6 +70,7 @@ void default_handler(const char* const expression, const char* const file, const
     write_stderr("\n");
 }
 
+static_assert(std::atomic<AssertHandler>::is_always_lock_free, "an atomic with a lock could block");
 std::atomic<AssertHandler> g_handler{&default_handler};
 
 }  // namespace
@@ -68,10 +81,11 @@ void set_assert_handler(const AssertHandler handler) noexcept {
 
 namespace detail {
 
-void assert_fail(const char* const expression, const char* const file, const std::int32_t line) noexcept {
+void assert_fail(const char* const expression, const char* const file,
+                 const std::int32_t line) noexcept TAKT_NONBLOCKING {
     const AssertHandler handler{g_handler.load(std::memory_order_acquire)};
-    handler(expression, file, line);
-    std::abort();
+    // The program ends here, so it no longer matters how long this takes.
+    TAKT_TRUSTED_CALL(TAKT_ALLOW_BLOCKING(); handler(expression, file, line); std::abort();)
 }
 
 }  // namespace detail

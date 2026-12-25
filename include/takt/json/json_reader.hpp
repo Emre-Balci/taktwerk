@@ -203,6 +203,7 @@ template <std::size_t Capacity>
         const Result<std::size_t> size{unescape(raw, Span<char>{decoded})};
         status = size.status();
         if (size.has_value()) {
+            // It fits: decoded has the same capacity.
             static_cast<void>(text.assign(std::string_view{decoded.data(), size.value()}));
         }
     }

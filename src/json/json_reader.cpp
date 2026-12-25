@@ -140,7 +140,7 @@ std::size_t JsonReader::skip_digits() noexcept {
 Status JsonReader::read_number(Span<const char>& text) noexcept {
     skip_space();
     const std::size_t start{position_};
-    static_cast<void>(take('-'));
+    static_cast<void>(take('-'));  // The sign is optional.
     // The integer part is 0 or starts with another digit; a fraction and an exponent have digits.
     bool valid{take('0') || (skip_digits() > 0U)};
     if (valid && take('.')) {
@@ -148,7 +148,7 @@ Status JsonReader::read_number(Span<const char>& text) noexcept {
     }
     if (valid && (take('e') || take('E'))) {
         if (!take('+')) {
-            static_cast<void>(take('-'));
+            static_cast<void>(take('-'));  // The sign is optional.
         }
         valid = skip_digits() > 0U;
     }

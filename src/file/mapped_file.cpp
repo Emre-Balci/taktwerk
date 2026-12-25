@@ -84,7 +84,7 @@ Status prefetch(void* const region, const std::size_t size) noexcept {
 /// are resident and mapped. Every page of a kCopyOnWrite view is written with its own value, which
 /// gives the view its private copy now rather than at the first write, as population does on Linux.
 void populate(void* const region, const std::size_t size, const MapMode mode) noexcept {
-    static_cast<void>(prefetch(region, size));
+    static_cast<void>(prefetch(region, size));  // Only a hint: the loop below touches every page.
     volatile std::uint8_t* const bytes{static_cast<volatile std::uint8_t*>(region)};
     for (std::size_t offset{0U}; offset < size; offset += kPageSize) {
         const std::uint8_t value{bytes[offset]};
@@ -137,7 +137,7 @@ std::uint32_t flags_of(const MapOptions& options) noexcept {
 /// value, which gives the mapping its private copy now rather than at the first write, as population
 /// does on Linux.
 void populate(void* const region, const std::size_t size, const MapMode mode) noexcept {
-    static_cast<void>(::madvise(region, size, MADV_WILLNEED));
+    static_cast<void>(::madvise(region, size, MADV_WILLNEED));  // Only a hint: the loop below touches every page.
     volatile std::uint8_t* const bytes{static_cast<volatile std::uint8_t*>(region)};
     for (std::size_t offset{0U}; offset < size; offset += kPageSize) {
         const std::uint8_t value{bytes[offset]};
@@ -232,14 +232,14 @@ Status map_region(const NativeHandle descriptor, const MapOptions& options, cons
         region = ::MapViewOfFile(section, view_access_of(options.mode), static_cast<DWORD>(start >> 32U),
                                  static_cast<DWORD>(start & 0xFFFFFFFFU), size);
         status = (region != nullptr) ? Status::kOk : last_error();
-        static_cast<void>(::CloseHandle(section));
+        static_cast<void>(::CloseHandle(section));  // Nothing could be done about an error.
     }
     if (is_ok(status) && (options.populate || options.lock)) {
         populate(region, size, options.mode);
     }
     if (is_ok(status) && options.lock && (::VirtualLock(region, size) == FALSE)) {
         status = last_error();
-        static_cast<void>(::UnmapViewOfFile(region));
+        static_cast<void>(::UnmapViewOfFile(region));  // Nothing could be done about an error.
         region = nullptr;
     }
     return status;
@@ -251,7 +251,7 @@ Status map_region(const NativeHandle descriptor, const MapOptions& options, cons
         status = last_error();
     } else if (options.lock && (::mlock(mapped, size) != 0)) {
         status = last_error();
-        static_cast<void>(::munmap(mapped, size));
+        static_cast<void>(::munmap(mapped, size));  // Nothing could be done about an error.
     } else {
         region = mapped;
 #if !TAKT_LINUX_API
@@ -267,7 +267,7 @@ Status map_region(const NativeHandle descriptor, const MapOptions& options, cons
 }  // namespace
 
 MappedFile::~MappedFile() {
-    static_cast<void>(unmap());
+    static_cast<void>(unmap());  // Call unmap() before to learn of an error.
 }
 
 MappedFile::MappedFile(MappedFile&& other) noexcept
@@ -284,7 +284,7 @@ MappedFile::MappedFile(MappedFile&& other) noexcept
 
 MappedFile& MappedFile::operator=(MappedFile&& other) noexcept {
     if (this != &other) {
-        static_cast<void>(unmap());
+        static_cast<void>(unmap());  // Call unmap() before to learn of an error.
         region_ = other.region_;
         region_size_ = other.region_size_;
         view_ = other.view_;
@@ -342,7 +342,7 @@ Status MappedFile::map(const File& file, const MapOptions& options) noexcept {
                 (::DuplicateHandle(::GetCurrentProcess(), file.descriptor(), ::GetCurrentProcess(), &duplicate, 0U,
                                    FALSE, DUPLICATE_SAME_ACCESS) == FALSE)) {
                 status = last_error();
-                static_cast<void>(::UnmapViewOfFile(region));
+                static_cast<void>(::UnmapViewOfFile(region));  // Nothing could be done about an error.
             }
 #endif
             if (is_ok(status)) {
@@ -404,7 +404,7 @@ Status MappedFile::unmap() noexcept {
         if (is_ok(status)) {
 #if defined(_WIN32)
             if (file_ != nullptr) {
-                static_cast<void>(::CloseHandle(file_));
+                static_cast<void>(::CloseHandle(file_));  // Nothing could be done about an error.
             }
 #endif
             reset();
@@ -414,7 +414,7 @@ Status MappedFile::unmap() noexcept {
 }
 
 // Not const: msync(2) writes the mapping back to the file.
-Status MappedFile::sync() noexcept {  // NOLINT(readability-make-member-function-const)
+Status MappedFile::sync() noexcept {  // NOLINT(readability-make-member-function-const): see above
     Status status{mapped_ ? Status::kOk : Status::kInvalidArgument};
     if (is_ok(status) && (mode_ == MapMode::kReadWrite) && (region_ != nullptr)) {
 #if defined(_WIN32)
@@ -432,7 +432,7 @@ Status MappedFile::sync() noexcept {  // NOLINT(readability-make-member-function
 }
 
 // Not const: it changes whether the pages of the mapping may be evicted.
-Status MappedFile::lock() noexcept {  // NOLINT(readability-make-member-function-const)
+Status MappedFile::lock() noexcept {  // NOLINT(readability-make-member-function-const): see above
     Status status{mapped_ ? Status::kOk : Status::kInvalidArgument};
     if (is_ok(status) && (region_ != nullptr)) {
 #if defined(_WIN32)
@@ -445,7 +445,7 @@ Status MappedFile::lock() noexcept {  // NOLINT(readability-make-member-function
 }
 
 // Not const: it changes whether the pages of the mapping may be evicted.
-Status MappedFile::unlock() noexcept {  // NOLINT(readability-make-member-function-const)
+Status MappedFile::unlock() noexcept {  // NOLINT(readability-make-member-function-const): see above
     Status status{mapped_ ? Status::kOk : Status::kInvalidArgument};
     if (is_ok(status) && (region_ != nullptr)) {
 #if defined(_WIN32)
@@ -461,7 +461,7 @@ Status MappedFile::unlock() noexcept {  // NOLINT(readability-make-member-functi
 }
 
 // Not const: it changes how the kernel pages the mapping in and out.
-Status MappedFile::advise(const Advice advice) noexcept {  // NOLINT(readability-make-member-function-const)
+Status MappedFile::advise(const Advice advice) noexcept {  // NOLINT(readability-make-member-function-const): see above
 #if defined(_WIN32)
     bool valid{false};
     switch (advice) {

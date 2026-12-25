@@ -26,7 +26,7 @@ public:
     }
 
     /// @return the new state: on once input >= on threshold, off once input <= off threshold.
-    bool update(const T input) noexcept {
+    bool update(const T input) noexcept TAKT_NONBLOCKING {
         if (state_) {
             // Not "input > off": every comparison with NaN is false, and NaN must keep the state.
             state_ = !(input <= off_threshold_);
@@ -36,7 +36,7 @@ public:
         return state_;
     }
 
-    void reset(const bool state) noexcept {
+    void reset(const bool state) noexcept TAKT_NONBLOCKING {
         state_ = state;
     }
 

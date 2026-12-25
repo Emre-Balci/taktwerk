@@ -8,6 +8,8 @@
 #include <cstddef>
 #include <type_traits>
 
+#include "takt/core/config.hpp"
+
 namespace takt {
 
 /// Boxcar average of the last @p N samples: the mean of the last min(count, N) values.
@@ -39,7 +41,7 @@ public:
     MovingAverage() noexcept = default;
 
     /// Adds one sample. @return the mean of the last min(count, N) samples.
-    [[nodiscard]] T update(const T sample) noexcept {
+    [[nodiscard]] T update(const T sample) noexcept TAKT_NONBLOCKING {
         if (count_ < N) {
             samples_[count_] = sample;
             sum_ += sample;
@@ -56,7 +58,7 @@ public:
     }
 
     /// @return the current mean, 0 before the first sample.
-    [[nodiscard]] T value() const noexcept {
+    [[nodiscard]] T value() const noexcept TAKT_NONBLOCKING {
         if (count_ == 0U) {
             return T{0};
         }
@@ -64,7 +66,7 @@ public:
     }
 
     /// Forgets every sample.
-    void reset() noexcept {
+    void reset() noexcept TAKT_NONBLOCKING {
         samples_ = {};
         sum_ = T{0};
         count_ = 0U;

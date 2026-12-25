@@ -150,7 +150,7 @@ public:
                 // Stop the workers already started; the queue keeps its jobs.
                 cancel_mode_.store(true, std::memory_order_relaxed);
                 exit_.store(true, std::memory_order_release);
-                static_cast<void>(join_workers(started));
+                static_cast<void>(join_workers(started));  // status already has the error of the start.
                 exit_.store(false, std::memory_order_relaxed);
             }
         }
@@ -174,13 +174,14 @@ public:
                 // Counted before the push, so that queued_ is never below the number of queued jobs.
                 static_cast<void>(queued_.fetch_add(1U, std::memory_order_relaxed));
                 if (!queue_.try_push(&task)) {
+                    // The old value is not needed.
                     static_cast<void>(queued_.fetch_sub(1U, std::memory_order_relaxed));
                     detail::task_executor::restore(task, previous);
                     status = Status::kResourceLimit;
                 }
             }
         }
-        static_cast<void>(in_flight_.fetch_sub(1U, std::memory_order_seq_cst));
+        static_cast<void>(in_flight_.fetch_sub(1U, std::memory_order_seq_cst));  // The old value is not needed.
         return status;
     }
 
@@ -192,7 +193,7 @@ public:
         std::size_t dequeued{0U};
         Task* task{nullptr};
         while ((dequeued < max_jobs) && queue_.try_pop(task)) {
-            static_cast<void>(queued_.fetch_sub(1U, std::memory_order_acq_rel));
+            static_cast<void>(queued_.fetch_sub(1U, std::memory_order_acq_rel));  // The old value is not needed.
             detail::task_executor::process(*task, clock_, this);
             ++dequeued;
         }
@@ -215,7 +216,7 @@ public:
         stopping_.store(true, std::memory_order_seq_cst);
         bool settled{in_flight_.load(std::memory_order_seq_cst) == 0U};
         for (std::uint32_t round{0U}; (round < detail::task_executor::kMaxStopWaitRounds) && (!settled); ++round) {
-            static_cast<void>(sleep_for(idle_sleep_));
+            static_cast<void>(sleep_for(idle_sleep_));  // Waking early is harmless: the loop looks again.
             settled = (in_flight_.load(std::memory_order_seq_cst) == 0U);
         }
         Status status{Status::kTimeout};
@@ -276,14 +277,14 @@ private:
             if (exiting && cancel_mode_.load(std::memory_order_relaxed)) {
                 active = false;
             } else if (queue_.try_pop(task)) {
-                static_cast<void>(queued_.fetch_sub(1U, std::memory_order_acq_rel));
+                static_cast<void>(queued_.fetch_sub(1U, std::memory_order_acq_rel));  // The old value is not needed.
                 detail::task_executor::process(*task, clock_, this);
             } else if (exiting && (queued_.load(std::memory_order_acquire) == 0U)) {
                 active = false;  // Drained: no submit is in flight any more, so nothing else comes.
             } else if (exiting) {
                 cpu_relax();  // A pop lost a race with another worker; jobs are left.
             } else {
-                static_cast<void>(sleep_for(idle_sleep_));
+                static_cast<void>(sleep_for(idle_sleep_));  // Waking early is harmless: the loop looks again.
             }
         }
         heartbeats_[index].beat(TimePoint::max());
@@ -305,7 +306,7 @@ private:
     void cancel_queued() noexcept {
         Task* task{nullptr};
         for (std::size_t count{0U}; (count < QueueCapacity) && queue_.try_pop(task); ++count) {
-            static_cast<void>(queued_.fetch_sub(1U, std::memory_order_acq_rel));
+            static_cast<void>(queued_.fetch_sub(1U, std::memory_order_acq_rel));  // The old value is not needed.
             detail::task_executor::cancel(*task);
         }
     }
@@ -313,6 +314,7 @@ private:
     MpmcQueue<Task*, QueueCapacity> queue_{};
     std::atomic<std::uint32_t> in_flight_{0U};  // submit() calls between their two steps of the handshake.
     std::atomic<std::size_t> queued_{0U};       // Jobs pushed or being pushed, and not yet dequeued.
+    static_assert(std::atomic<bool>::is_always_lock_free, "an atomic with a lock could block");
     std::atomic<bool> stopping_{false};
     std::atomic<bool> exit_{false};
     std::atomic<bool> cancel_mode_{false};

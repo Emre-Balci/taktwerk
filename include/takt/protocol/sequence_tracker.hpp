@@ -160,7 +160,7 @@ public:
     /// is accepted, and updates the statistics. Every value is allowed: one above max_counter() is
     /// reported as kInvalid, never asserted, so counters from the network or bus can be passed
     /// directly. O(1).
-    [[nodiscard]] SequenceCheck check(const std::uint64_t counter) noexcept {
+    [[nodiscard]] SequenceCheck check(const std::uint64_t counter) noexcept TAKT_NONBLOCKING {
         const SequenceCheck result{classify(counter)};
         if (result.accepted()) {
             reference_ = counter;

@@ -333,8 +333,9 @@ private:
             const std::int64_t wait_ns{(until_next_ns < trigger_latency_.count()) ? until_next_ns
                                                                                   : trigger_latency_.count()};
             if (wait_ns > 0) {
-                static_cast<void>(sleep_for(Duration{wait_ns}));
+                static_cast<void>(sleep_for(Duration{wait_ns}));  // Waking early is harmless: the loop looks again.
             }
+            // The number of runs is not needed: every task has statistics.
             static_cast<void>(
                 detail::task_scheduler::run_pass(entries(), grid_, clock_().time_since_epoch().count(), clock_, this));
             heartbeat_.beat(MonotonicClock::now());
@@ -346,6 +347,7 @@ private:
     detail::task_scheduler::Grid grid_{};
     TaskClock clock_;  // NOLINT(modernize-use-default-member-init): set from the constructor's argument
     Duration trigger_latency_{std::chrono::milliseconds{1}};
+    static_assert(std::atomic<bool>::is_always_lock_free, "an atomic with a lock could block");
     std::atomic<bool> exit_{false};
     bool running_{false};
     RtThread thread_;

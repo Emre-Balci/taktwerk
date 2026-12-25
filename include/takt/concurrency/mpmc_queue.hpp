@@ -60,32 +60,32 @@ public:
     MpmcQueue& operator=(MpmcQueue&&) = delete;
 
     /// @return false if the queue is full or too contended (the value is not consumed).
-    [[nodiscard]] bool try_push(const T& value) noexcept {
+    [[nodiscard]] bool try_push(const T& value) noexcept TAKT_NONBLOCKING {
         return push_impl(value) == MpmcResult::kOk;
     }
 
     /// @return false if the queue is full or too contended (@p value is left untouched).
-    [[nodiscard]] bool try_push(T&& value) noexcept {
+    [[nodiscard]] bool try_push(T&& value) noexcept TAKT_NONBLOCKING {
         return push_impl(std::move(value)) == MpmcResult::kOk;
     }
 
     /// @return false if the queue is empty or too contended (@p out is left untouched).
-    [[nodiscard]] bool try_pop(T& out) noexcept {
+    [[nodiscard]] bool try_pop(T& out) noexcept TAKT_NONBLOCKING {
         return try_pop_result(out) == MpmcResult::kOk;
     }
 
     /// Like try_push(), but tells a full queue (kFull) from contention (kContended).
-    MpmcResult try_push_result(const T& value) noexcept {
+    MpmcResult try_push_result(const T& value) noexcept TAKT_NONBLOCKING {
         return push_impl(value);
     }
 
     /// Like try_push(), but tells a full queue (kFull) from contention (kContended).
-    MpmcResult try_push_result(T&& value) noexcept {
+    MpmcResult try_push_result(T&& value) noexcept TAKT_NONBLOCKING {
         return push_impl(std::move(value));
     }
 
     /// Like try_pop(), but tells an empty queue (kEmpty) from contention (kContended).
-    MpmcResult try_pop_result(T& out) noexcept {
+    MpmcResult try_pop_result(T& out) noexcept TAKT_NONBLOCKING {
         std::size_t pos{dequeue_pos_.load(std::memory_order_relaxed)};
         for (std::uint32_t attempt{0U}; attempt < MaxAttempts; ++attempt) {
             Cell& cell{cells_[pos & kMask]};

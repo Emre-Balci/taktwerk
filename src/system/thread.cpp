@@ -11,7 +11,7 @@ namespace takt {
 
 CpuSet CpuSet::single(const std::size_t cpu) noexcept {
     CpuSet set{};
-    static_cast<void>(set.add(cpu));
+    static_cast<void>(set.add(cpu));  // See the header for a CPU that add() refuses.
     return set;
 }
 

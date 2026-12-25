@@ -161,7 +161,7 @@ void shutdown_all(const Span<Unit* const> ordered) noexcept {
 }
 
 Unit* find(const Span<Unit* const> units, const std::string_view name) noexcept {
-    Unit* found{nullptr};
+    Unit* found{nullptr};  // NOLINT(misc-const-correctness): the caller gets a Unit that it can change
     for (std::size_t index{0U}; (index < units.size()) && (found == nullptr); ++index) {
         if (name_equals(units[index]->name(), name)) {
             found = units[index];

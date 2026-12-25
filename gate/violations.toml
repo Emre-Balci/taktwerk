@@ -1,0 +1,23 @@
+# Violations of taktwerk. The shared ones are in hemmwerk/defaults/violations.toml, which also explains the format.
+
+[[violation]]
+check = "tests"
+arguments = ["gate-gcc-release"]
+what = "test that fails"
+append = "tests/numeric/test_integer.cpp"
+code = '''
+TEST_CASE(planted) {
+    CHECK(takt::saturating_add(1, 1) == 3);
+}
+'''
+expect = 'takt_base_tests\.numeric fails in the gate-gcc-release build'
+
+[[violation]]
+check = "fuzz"
+arguments = ["--seconds", "30"]
+commit = true
+what = "missing length check in the number parser"
+replace = "src/numeric/number_text.cpp"
+find = "    if ((at < text.size()) && (text[at] == '-')) {\n        ++at;\n    }\n    std::size_t mantissa_digits"
+code = "    if (text[at] == '-') {\n        ++at;\n    }\n    std::size_t mantissa_digits"
+expect = 'fuzz/fuzz_number_text\.cpp: .*; repeat it with fuzz_number_text'

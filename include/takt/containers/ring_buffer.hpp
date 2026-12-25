@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "takt/core/assert.hpp"
+#include "takt/core/config.hpp"
 
 namespace takt {
 
@@ -24,7 +25,7 @@ class RingBuffer final {
 public:
     /// Appends @p value, overwriting the oldest element when full.
     /// @return true if an element was overwritten.
-    bool push_overwrite(const T& value) noexcept {
+    bool push_overwrite(const T& value) noexcept TAKT_NONBLOCKING {
         const bool overwrite{full()};
         buffer_[physical(size_ < Capacity ? size_ : 0U)] = value;
         if (overwrite) {
@@ -36,7 +37,7 @@ public:
     }
 
     /// Appends @p value. @return false if the buffer is full (nothing is overwritten).
-    [[nodiscard]] bool try_push(const T& value) noexcept {
+    [[nodiscard]] bool try_push(const T& value) noexcept TAKT_NONBLOCKING {
         bool pushed{false};
         if (!full()) {
             buffer_[physical(size_)] = value;
@@ -47,7 +48,7 @@ public:
     }
 
     /// Removes the oldest element. @return false if empty.
-    [[nodiscard]] bool try_pop_front(T& out) noexcept {
+    [[nodiscard]] bool try_pop_front(T& out) noexcept TAKT_NONBLOCKING {
         bool popped{false};
         if (!empty()) {
             out = std::move(buffer_[head_]);

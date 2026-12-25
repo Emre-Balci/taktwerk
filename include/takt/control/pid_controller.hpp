@@ -70,7 +70,7 @@ public:
     }
 
     /// One control step; call once per sample period. @return the new output.
-    F update(const F setpoint, const F measurement) noexcept {
+    F update(const F setpoint, const F measurement) noexcept TAKT_NONBLOCKING {
         if (std::isfinite(setpoint) && std::isfinite(measurement)) {
             const F error{setpoint - measurement};
             const F proportional{config_.kp * error};
@@ -105,7 +105,7 @@ public:
     /// Clears the derivative history and preloads the integrator so that a zero error yields
     /// @p initial_output (clamped to the limits). Use it for a bumpless switch from manual
     /// control to this controller.
-    void reset(const F initial_output = F{0}) noexcept {
+    void reset(const F initial_output = F{0}) noexcept TAKT_NONBLOCKING {
         const F preload{std::isfinite(initial_output) ? initial_output : F{0}};
         integral_ = detail::clamp_value(preload, config_.output_min, config_.output_max);
         output_ = integral_;

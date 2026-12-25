@@ -1,0 +1,75 @@
+# Settings of taktwerk for the merge gate. What is not here comes from hemmwerk/defaults/gate.toml, which also explains
+# every setting.
+
+[code]
+product = ["include", "src"]
+exempt = ["build/include"]                # the generated version.hpp
+
+[planted]
+source = "src/numeric/number_text.cpp"
+
+[builds.variables]
+TAKT_HEMMWERK = "ON"
+TAKT_BUILD_NET = "OFF"
+
+[realtime]
+# The functions that a real-time thread calls. Clang checks all that are marked with TAKT_NONBLOCKING; these prove that
+# the marks are there.
+entry_points = [
+    { function = "takt::PidController<double>::update", header = "takt/control/pid_controller.hpp" },
+    { function = "takt::LowPassFilter<double>::update", header = "takt/control/low_pass_filter.hpp" },
+    { function = "takt::MovingAverage<double, 8U>::update", header = "takt/control/moving_average.hpp" },
+    { function = "takt::SlewRateLimiter<double>::update", header = "takt/control/slew_rate_limiter.hpp" },
+    { function = "takt::Hysteresis<double>::update", header = "takt/control/hysteresis.hpp" },
+    { function = "takt::Debouncer::update", header = "takt/control/debouncer.hpp" },
+    { function = "takt::SpscQueue<int, 8U>::try_pop", header = "takt/concurrency/spsc_queue.hpp" },
+    { function = "takt::MpmcQueue<int, 8U>::try_pop", header = "takt/concurrency/mpmc_queue.hpp" },
+    { function = "takt::SeqLock<int>::store", header = "takt/concurrency/seqlock.hpp" },
+    { function = "takt::SeqLock<int>::try_load", header = "takt/concurrency/seqlock.hpp" },
+    { function = "takt::TripleBuffer<int>::write", header = "takt/concurrency/triple_buffer.hpp" },
+    { function = "takt::TripleBuffer<int>::update", header = "takt/concurrency/triple_buffer.hpp" },
+    { function = "takt::BroadcastQueue<int, 8U>::publish", header = "takt/concurrency/broadcast_queue.hpp" },
+    { function = "takt::BroadcastQueue<int, 8U>::try_read", header = "takt/concurrency/broadcast_queue.hpp" },
+    { function = "takt::RingBuffer<int, 8U>::push_overwrite", header = "takt/containers/ring_buffer.hpp" },
+    { function = "takt::MonotonicClock::now", header = "takt/time/clock.hpp" },
+    { function = "takt::Deadline::expired", header = "takt/time/deadline.hpp" },
+    { function = "takt::Heartbeat::beat", header = "takt/diagnostics/watchdog.hpp" },
+    { function = "takt::TokenBucket::try_acquire", header = "takt/protocol/rate_limiter.hpp" },
+    { function = "takt::SequenceTracker<8U>::check", header = "takt/protocol/sequence_tracker.hpp" },
+]
+files = [
+    "include/takt/concurrency/**", "include/takt/containers/**", "include/takt/control/**", "include/takt/numeric/**",
+    "include/takt/protocol/**", "src/numeric/**", "src/protocol/**",
+]
+
+[[sanitizer.ignore]]
+sanitizer = "float-divide-by-zero"
+file = "tests/numeric/test_float.cpp"
+reason = "divides by zero on purpose, to test the exception flags"
+
+[[sanitizer.ignore]]
+sanitizer = "memory"
+file = "tests/time/test_timer_wheel.cpp"
+reason = "std::map in a library that is built without MemorySanitizer"
+
+[[fuzz.target]]
+name = "json_reader"
+files = ["src/json/json_reader.cpp", "include/takt/json/json_reader.hpp", "fuzz/fuzz_json_reader.cpp"]
+
+[[fuzz.target]]
+name = "number_text"
+files = ["src/numeric/number_text.cpp", "include/takt/numeric/number_text.hpp", "fuzz/fuzz_number_text.cpp"]
+
+[[fuzz.target]]
+name = "delimited_framer"
+files = ["include/takt/protocol/delimited_framer.hpp", "fuzz/fuzz_delimited_framer.cpp"]
+
+[[fuzz.target]]
+name = "command_line"
+files = ["include/takt/cli/command_line.hpp", "fuzz/fuzz_command_line.cpp"]
+
+[off]
+stack = "the threads belong to the programs that use the library"
+config = "a library without configuration files"
+mutation = "the tests are three programs, not one for each source file"
+simulation = "a library has nothing to simulate"
