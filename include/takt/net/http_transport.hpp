@@ -55,6 +55,8 @@ using Location = StaticString<kMaxLocationLength>;
 
 /// An HTTPS request (port 443). The clients ask for gzip and decode it: the body is the decoded content.
 ///
+/// The host is a name alone, without a port, and the target starts with a "/": see is_valid_request().
+///
 /// Up to two extra headers (e.g. "Accept" and "Authorization"); a name that is empty sends none. Their values must hold
 /// no control character.
 struct HttpRequest final {
@@ -89,8 +91,8 @@ public:
     /// @return kOk once a response arrived, whatever its status code (in @p response: a 404 is an answer, not a
     ///         failure; an answer of 300 or more whose body cannot be read or decoded comes with an empty body);
     ///         kTimeout; kDisconnected if the host could not be reached or the connection broke;
-    ///         kResourceLimit if the body does not fit in @p body; kInvalidArgument for a host, target or header that
-    ///         is too long, or a header that holds a control character; kSystemError for other failures.
+    ///         kResourceLimit if the body does not fit in @p body; kInvalidArgument for a request that
+    ///         is_valid_request() refuses; kSystemError for other failures.
     [[nodiscard]] virtual Status send(const HttpRequest& request, Span<char> body, HttpResponse& response) noexcept = 0;
 
 protected:
@@ -105,9 +107,11 @@ protected:
 /// @return true if @p text holds no control character (C0 or DEL), so that it cannot split or break a header line.
 [[nodiscard]] bool is_header_text(std::string_view text) noexcept;
 
-/// The checks every client makes before it sends @p request: host, target and extra headers within their limits
-/// (kMaxHostLength, kMaxTargetLength, kMaxHeaderNameLength, kMaxHeaderValueLength), and none of them holding a control
-/// character or (host, target, header names) a space. A fake transport can apply them too.
+/// The checks every client makes before it sends @p request, so that it goes to its host and nowhere else: the host is
+/// a name of letters, digits, hyphens and dots (no port, no user name), the target starts with a "/", host, target and
+/// extra headers are within their limits (kMaxHostLength, kMaxTargetLength, kMaxHeaderNameLength,
+/// kMaxHeaderValueLength), and none of them holds a control character or (target, header names) a space. A fake
+/// transport can apply them too.
 [[nodiscard]] bool is_valid_request(const HttpRequest& request) noexcept;
 
 /// Splits the address @p url, "https://host/path?query", into its @p host and @p target ("/" when the address has no

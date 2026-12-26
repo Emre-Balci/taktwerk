@@ -161,6 +161,30 @@ TEST_CASE(requests_are_checked_before_they_are_sent) {
     CHECK(!takt::is_valid_request(request));
 }
 
+TEST_CASE(requests_name_the_host_they_go_to) {
+    // A client that joins host and target to an address must not end up at another host, with the token.
+    HttpRequest request{api_request()};
+    for (const std::string_view target :
+         {"", "@evil.example/x", ".evil.example/x", ":8443/x", "x", "?page=2", "#part", "\\evil.example/x"}) {
+        request.target = target;
+        CHECK(!takt::is_valid_request(request));
+    }
+    for (const std::string_view target : {"/", "/?page=2", "/@evil.example/x", "//evil.example/x", "/a:b"}) {
+        request.target = target;
+        CHECK(takt::is_valid_request(request));
+    }
+    request = api_request();
+    for (const std::string_view host : {"", "user@evil.example", "evil.example/x", "evil.example?", "evil.example#",
+                                        "host:8443", "[::1]", "a_b", "evil.example\\", "caf\xC3\xA9.example"}) {
+        request.host = host;
+        CHECK(!takt::is_valid_request(request));
+    }
+    for (const std::string_view host : {"localhost", "API-2.Example.com", "192.0.2.1"}) {
+        request.host = host;
+        CHECK(takt::is_valid_request(request));
+    }
+}
+
 TEST_CASE(redirects_to_another_host_drop_the_extra_headers) {
     FakeTransport transport{{Answer{Status::kOk, 302, "https://objects.example.com/asset?sig=1&x=%2F", "moved"},
                              Answer{Status::kOk, 200, "", "content"}}};
