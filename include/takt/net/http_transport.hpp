@@ -92,7 +92,8 @@ public:
     ///         failure; an answer of 300 or more whose body cannot be read or decoded comes with an empty body);
     ///         kTimeout; kDisconnected if the host could not be reached or the connection broke;
     ///         kResourceLimit if the body does not fit in @p body; kInvalidArgument for a request that
-    ///         is_valid_request() refuses; kSystemError for other failures.
+    ///         is_valid_request() refuses; kSystemError for other failures, such as a server certificate that is not
+    ///         trusted (trying again would not help).
     [[nodiscard]] virtual Status send(const HttpRequest& request, Span<char> body, HttpResponse& response) noexcept = 0;
 
 protected:

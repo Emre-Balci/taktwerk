@@ -93,7 +93,6 @@ Status last_error_status() noexcept {
         case ERROR_WINHTTP_NAME_NOT_RESOLVED:
         case ERROR_WINHTTP_CANNOT_CONNECT:
         case ERROR_WINHTTP_CONNECTION_ERROR:
-        case ERROR_WINHTTP_SECURE_FAILURE:
         case ERROR_WINHTTP_INVALID_SERVER_RESPONSE:
             status = Status::kDisconnected;
             break;
@@ -101,7 +100,8 @@ Status last_error_status() noexcept {
             status = Status::kResourceLimit;
             break;
         default:
-            // Other errors: keep kSystemError.
+            // Other errors, such as a certificate that is not trusted (ERROR_WINHTTP_SECURE_FAILURE): keep
+            // kSystemError, as with libcurl.
             break;
     }
     return status;
