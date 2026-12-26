@@ -26,8 +26,8 @@ inline constexpr std::uint32_t kMaxFixedDecimals{12U};
 [[nodiscard]] bool format_fixed(double value, std::uint32_t decimals, NumberText& text) noexcept;
 
 /// Reads the whole of @p text as a decimal number: an optional '-', digits with an optional point, an optional
-/// exponent ("1e-3", "-12.5", ".5", "7."). Converted by std::strtod in the "C" locale (which this library never
-/// changes): the nearest double.
+/// exponent ("1e-3", "-12.5", ".5", "7."). Converted by std::strtod to the nearest double; the point is a point
+/// whatever the locale of the process.
 /// @return kOk; kInvalidArgument for anything else (spaces, "inf", "nan", hexadecimal, empty); kOutOfRange for a
 ///         number beyond a double (1e400).
 [[nodiscard]] Status parse_number(Span<const char> text, double& value) noexcept;

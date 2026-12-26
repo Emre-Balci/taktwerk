@@ -50,7 +50,7 @@ The last column says whether a component may be used on the real-time path.
 | `numeric/integer.hpp` | Overflow-checked (`Result<T>`) and saturating integer arithmetic, range-checked integer conversions | yes |
 | `numeric/float.hpp` | FTZ/DAZ, FP exception flags and traps, tolerance compare, saturating float→int | yes |
 | `numeric/decimal.hpp` | `Decimal<N>`: exact fixed-point decimals (prices, quantities) with checked arithmetic, an explicit `RoundingMode` for every rounding, and text parsing and formatting | yes |
-| `numeric/number_text.hpp` | `format_fixed()` writes a `double` rounded to a number of decimals without trailing zeros or `-0`; `parse_number()` reads a whole decimal text as the nearest `double` (no `inf`, `nan`, hexadecimal or spaces); both without stdio | yes |
+| `numeric/number_text.hpp` | `format_fixed()` writes a `double` rounded to a number of decimals without trailing zeros or `-0`; `parse_number()` reads a whole decimal text as the nearest `double` (no `inf`, `nan`, hexadecimal or spaces); both without stdio and whatever the locale | yes |
 
 ### containers: fixed capacity, no heap
 
