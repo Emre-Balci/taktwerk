@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   gate:
-    uses: Emre-Balci/hemmwerk/.github/workflows/nightly.yml@361b633bb4c945726e1c98d285d8d9ff4d101f2d
+    uses: Emre-Balci/hemmwerk/.github/workflows/nightly.yml@ad199b5c689f1a6e1433e86b19973ecb9ee38779
     with:
       gate: hemmwerk
       fuzz_seconds: ${{ inputs.fuzz_seconds || '7200' }}
