@@ -120,6 +120,23 @@ Status set_timeouts(const HANDLE handle) noexcept {
     return (::SetCommTimeouts(handle, &timeouts) != FALSE) ? Status::kOk : last_error();
 }
 
+/// Writes the first bytes of @p data, waiting until @p deadline for the driver to take them.
+/// @pre data is not empty
+/// @return the number of bytes written, at least 1; kInterrupted after kMaxStalls writes in a row without progress.
+Result<std::size_t> write_some(const HANDLE handle, const HANDLE event, const Span<const std::uint8_t> data,
+                               const Deadline& deadline) noexcept {
+    Result<std::size_t> result{Result<std::size_t>::failure(Status::kInterrupted)};
+    // Each round ends the call or is a stall: a write that the driver completed without progress.
+    for (std::uint32_t stall{0U}; stall < kMaxStalls; ++stall) {
+        const Result<std::size_t> count{detail::write_overlapped(handle, event, data, deadline)};
+        if ((!count.has_value()) || (count.value() > 0U)) {
+            result = count;  // kTimeout once the deadline passes without progress.
+            break;
+        }
+    }
+    return result;
+}
+
 /// Discards the queued bytes that @p flags select (PURGE_RXCLEAR, PURGE_TXCLEAR).
 Status purge(const HANDLE handle, const DWORD flags) noexcept {
     return (::PurgeComm(handle, flags) != FALSE) ? Status::kOk : last_error();
@@ -255,19 +272,11 @@ Result<std::size_t> SerialPort::read(const Span<std::uint8_t> buffer, const Dead
 Status SerialPort::write_all(const Span<const std::uint8_t> data, const Deadline& deadline) noexcept {
     Status status{is_open() ? Status::kOk : Status::kInvalidArgument};
     std::size_t written{0U};
-    std::uint32_t stalls{0U};
-    // Each round writes at least one byte or is a stall, so data.size() + kMaxStalls rounds suffice.
-    const std::size_t max_rounds{data.size() + kMaxStalls};
-    for (std::size_t round{0U}; is_ok(status) && (written < data.size()) && (round < max_rounds); ++round) {
-        const Result<std::size_t> count{detail::write_overlapped(descriptor_, event_, data.subspan(written), deadline)};
-        if (!count.has_value()) {
-            status = count.status();  // kTimeout once the deadline passes without progress.
-        } else if (count.value() > 0U) {
-            written += count.value();
-        } else {
-            ++stalls;
-            status = (stalls < kMaxStalls) ? Status::kOk : Status::kInterrupted;
-        }
+    // Each round writes at least one byte or ends the call, so data.size() rounds suffice.
+    for (std::size_t round{0U}; is_ok(status) && (written < data.size()) && (round < data.size()); ++round) {
+        const Result<std::size_t> count{write_some(descriptor_, event_, data.subspan(written), deadline)};
+        written += count.value_or(0U);
+        status = count.status();
     }
     return status;
 }

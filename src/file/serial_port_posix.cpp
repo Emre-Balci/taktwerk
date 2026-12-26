@@ -322,6 +322,46 @@ Status after_empty_read(const ssize_t count, const int error, const std::int32_t
     return status;
 }
 
+/// Decides how write_some() goes on after a write(2) that wrote nothing: @p count is its result (0 or -1) and
+/// @p error the errno it set.
+/// @return kOk or kInterrupted to write again; any other Status ends the write with that error.
+Status after_empty_write(const ssize_t count, const int error, const std::int32_t descriptor,
+                         const Deadline& deadline) noexcept {
+    Status status{Status::kInterrupted};
+    if ((count < 0) && (error == EINTR)) {
+        status = Status::kInterrupted;
+    } else if ((count < 0) && (error != EAGAIN)) {
+        status = serial_status(error);
+    } else if (deadline.expired()) {
+        status = Status::kTimeout;
+    } else {
+        status = wait_ready(descriptor, POLLOUT, deadline);
+    }
+    return status;
+}
+
+/// Writes the first bytes of @p data, as many as the kernel's buffer takes, waiting until @p deadline for room.
+/// @pre data is not empty
+/// @return the number of bytes written, at least 1; kInterrupted after kMaxStalls stalls in a row.
+Result<std::size_t> write_some(const std::int32_t descriptor, const Span<const std::uint8_t> data,
+                               const Deadline& deadline) noexcept {
+    Result<std::size_t> result{Result<std::size_t>::failure(Status::kInterrupted)};
+    // Each round either ends the call or is a stall (EINTR, or a wait for room).
+    for (std::uint32_t stall{0U}; stall < kMaxStalls; ++stall) {
+        const ssize_t count{::write(descriptor, data.data(), transfer_size(data.size()))};
+        if (count > 0) {
+            result = Result<std::size_t>::success(static_cast<std::size_t>(count));
+            break;
+        }
+        const Status next{after_empty_write(count, errno, descriptor, deadline)};
+        if ((!is_ok(next)) && (next != Status::kInterrupted)) {
+            result = Result<std::size_t>::failure(next);
+            break;
+        }
+    }
+    return result;
+}
+
 /// Discards the queued bytes selected by @p queue (TCIFLUSH or TCOFLUSH).
 Status flush_queue(const std::int32_t descriptor, const int queue) noexcept {
     return (::tcflush(descriptor, queue) == 0) ? Status::kOk : last_error();
@@ -481,29 +521,12 @@ Result<std::size_t> SerialPort::read(const Span<std::uint8_t> buffer, const Dead
 Status SerialPort::write_all(const Span<const std::uint8_t> data, const Deadline& deadline) noexcept {
     Status status{is_open() ? Status::kOk : Status::kInvalidArgument};
     std::size_t written{0U};
-    std::uint32_t stalls{0U};
-    // Each round writes at least one byte or is a stall, so data.size() + kMaxStalls rounds suffice.
-    const std::size_t max_rounds{data.size() + kMaxStalls};
-    for (std::size_t round{0U}; is_ok(status) && (written < data.size()) && (round < max_rounds); ++round) {
-        const Span<const std::uint8_t> rest{data.subspan(written)};
-        const ssize_t count{::write(descriptor_, rest.data(), transfer_size(rest.size()))};
-        if (count > 0) {
-            written += static_cast<std::size_t>(count);
-        } else if ((count < 0) && (errno != EAGAIN) && (errno != EINTR)) {
-            status = last_error();
-        } else {
-            ++stalls;
-            if (stalls >= kMaxStalls) {
-                status = Status::kInterrupted;
-            } else if ((count < 0) && (errno == EINTR)) {
-                // Restart the write.
-            } else {
-                status = deadline.expired() ? Status::kTimeout : wait_ready(descriptor_, POLLOUT, deadline);
-                if (status == Status::kInterrupted) {
-                    status = Status::kOk;  // A signal ended the wait: write again.
-                }
-            }
-        }
+    // Each round writes at least one byte or ends the call, so data.size() rounds suffice. The stalls are counted
+    // from one byte written to the next: a long write waits for room as often as it has to.
+    for (std::size_t round{0U}; is_ok(status) && (written < data.size()) && (round < data.size()); ++round) {
+        const Result<std::size_t> count{write_some(descriptor_, data.subspan(written), deadline)};
+        written += count.value_or(0U);
+        status = count.status();
     }
     return status;
 }

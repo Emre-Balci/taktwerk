@@ -86,6 +86,21 @@ public:
         return text;
     }
 
+    /// Reads what the port sends and drops it, until @p count bytes arrived or none came for 1 s.
+    /// @return the number of bytes that arrived.
+    [[nodiscard]] std::size_t consume(const std::size_t count) const {
+        std::size_t total{0U};
+        bool more{true};
+        while (more && (total < count)) {
+            pollfd entry{master_, POLLIN, 0};
+            std::array<char, 4096U> buffer{};
+            const ssize_t got{(::poll(&entry, 1U, 1000) > 0) ? ::read(master_, buffer.data(), buffer.size()) : 0};
+            more = got > 0;
+            total += more ? static_cast<std::size_t>(got) : 0U;
+        }
+        return total;
+    }
+
     /// The device goes away.
     void close_master() {
         if (master_ >= 0) {
@@ -362,6 +377,22 @@ TEST_CASE(serial_port_write_timeout) {
     CHECK(port.write_all(takt::Span<const std::uint8_t>{data.data(), data.size()}, takt::Deadline::after(50ms)) ==
           takt::Status::kTimeout);
     CHECK((takt::MonotonicClock::now() - start) >= 50ms);
+}
+
+TEST_CASE(serial_port_long_write_keeps_going) {
+    const PseudoTerminal terminal{};
+    REQUIRE(terminal.valid());
+    takt::SerialPort port{};
+    REQUIRE(takt::is_ok(port.open(terminal.slave_path(), takt::SerialOptions{})));
+
+    // Far more than the kernel buffers: the write waits for room thousands of times, and goes on after each wait.
+    const std::vector<std::uint8_t> data(std::size_t{24U} * 1024U * 1024U, std::uint8_t{0x55U});
+    std::size_t received{0U};
+    std::thread device{[&terminal, &data, &received]() { received = terminal.consume(data.size()); }};
+    CHECK(takt::is_ok(
+        port.write_all(takt::Span<const std::uint8_t>{data.data(), data.size()}, takt::Deadline::after(60s))));
+    device.join();
+    CHECK(received == data.size());
 }
 
 TEST_CASE(serial_port_settings) {
