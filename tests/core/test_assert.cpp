@@ -9,15 +9,22 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cwchar>
+#include <limits>
 #include <string>
 
+#include "takt/control/low_pass_filter.hpp"
 #include "takt/core/assert.hpp"
+#include "takt/core/status.hpp"
 #include "test_framework.hpp"
 #if defined(_WIN32)
 #include "test_platform.hpp"
 #endif
 
 namespace {
+
+#if !defined(_WIN32)
+constexpr int kAssertionFailed{42};  // The exit code of a child of fails_an_assertion().
+#endif
 
 constexpr std::int32_t kAssertLine{__LINE__ + 3};  // The line of the TAKT_ASSERT in fail_assertion().
 
@@ -146,6 +153,22 @@ ChildResult fail_in_child(const takt::AssertHandler handler) {
     return result;
 }
 
+/// @return true if @p violate, run in a child process, ends it with a failed assertion.
+bool fails_an_assertion(void (*const violate)()) {
+    static_cast<void>(std::fflush(nullptr));  // The child must not repeat buffered output.
+    const pid_t child{::fork()};
+    if (child == 0) {
+        // The handler ends the child itself, so that no other way to end it counts.
+        takt::set_assert_handler([](const char* const /*expression*/, const char* const /*file*/,
+                                    const std::int32_t /*line*/) noexcept { ::_exit(kAssertionFailed); });
+        violate();
+        ::_exit(0);
+    }
+    int status{0};
+    return (child > 0) && (::waitpid(child, &status, 0) == child) && WIFEXITED(status) &&
+           (WEXITSTATUS(status) == kAssertionFailed);
+}
+
 #endif
 
 }  // namespace
@@ -162,3 +185,18 @@ TEST_CASE(assert_custom_handler_runs_before_abort) {
     CHECK(result.aborted);
     CHECK(result.output == "custom: condition " + std::to_string(kAssertLine) + "\n");
 }
+
+#if !defined(_WIN32)
+TEST_CASE(assert_checks_the_contracts_of_other_components) {
+    CHECK(!fails_an_assertion([]() {}));
+    // A failure needs an error: with kOk it would pass for a success.
+    CHECK(fails_an_assertion([]() { static_cast<void>(takt::Result<std::int32_t>::failure(takt::Status::kOk)); }));
+    CHECK(
+        !fails_an_assertion([]() { static_cast<void>(takt::Result<std::int32_t>::failure(takt::Status::kTimeout)); }));
+    // A filter that is reset to NaN would never leave it.
+    CHECK(fails_an_assertion([]() {
+        takt::LowPassFilter<double> filter{0.5};
+        filter.reset(std::numeric_limits<double>::quiet_NaN());
+    }));
+}
+#endif

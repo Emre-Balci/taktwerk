@@ -52,7 +52,9 @@ public:
     }
 
     /// Sets the state to @p value, e.g. a known steady state.
+    /// @pre value is finite
     void reset(const F value) noexcept TAKT_NONBLOCKING {
+        TAKT_ASSERT(std::isfinite(value));
         output_ = value;
         initialized_ = true;
     }

@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <type_traits>
 
+#include "takt/core/assert.hpp"
 #include "takt/core/config.hpp"
 
 namespace takt {
@@ -105,6 +106,7 @@ public:
 
     /// @pre status != Status::kOk
     [[nodiscard]] static constexpr Result failure(const Status status) noexcept {
+        TAKT_ASSERT(status != Status::kOk);
         return Result{T{}, status};
     }
 
