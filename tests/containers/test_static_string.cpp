@@ -52,6 +52,19 @@ TEST_CASE(static_string_assign_and_span) {
     CHECK(twice.append(twice.text()));
     CHECK(twice.view() == "abcabc");
 
+    // Assigning a part of itself is allowed too.
+    takt::StaticString<6U> part{};
+    CHECK(part.assign("abcdef"));
+    CHECK(part.assign(part.view()));
+    CHECK(part.view() == "abcdef");
+    CHECK(part.assign(part.view().substr(2U)));
+    CHECK(part.view() == "cdef");
+    CHECK(part.assign(part.view().substr(0U, 3U)));
+    CHECK(part.view() == "cde");
+    CHECK(std::strcmp(part.c_str(), "cde") == 0);
+    CHECK(part.assign(part.view().substr(1U, 0U)));
+    CHECK(part.empty() && (std::strcmp(part.c_str(), "") == 0));
+
     // A NUL inside the string counts as a character.
     takt::StaticString<4U> with_nul{};
     CHECK(with_nul.append('a'));
