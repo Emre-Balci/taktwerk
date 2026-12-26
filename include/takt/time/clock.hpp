@@ -80,7 +80,8 @@ using TimePoint = MonotonicClock::time_point;
 ///         kResourceLimit or kSystemError on Windows if the timer cannot be created or armed.
 Status sleep_until(TimePoint deadline) noexcept;
 
-/// Sleeps for at least @p duration.
+/// Sleeps for at least @p duration; not at all if it is zero or negative. One that is too long for the clock, such as
+/// Deadline::never().remaining(), sleeps until TimePoint::max(), which never comes. @return as sleep_until().
 Status sleep_for(Duration duration) noexcept;
 
 /// Fixed-rate activation for a cyclic real-time loop.

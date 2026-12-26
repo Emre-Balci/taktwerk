@@ -65,11 +65,13 @@ public:
         return append(Span<const char>{text.data(), text.size()});
     }
 
-    /// Replaces the contents with @p text. @return false (the string is unchanged) if it does not fit.
+    /// Replaces the contents with @p text, which may be a part of this string. @return false (the string is
+    /// unchanged) if it does not fit.
     [[nodiscard]] constexpr bool assign(const std::string_view text) noexcept {
         const bool fits{text.size() <= Capacity};
         if (fits) {
-            clear();
+            // Not clear(): its NUL would overwrite the first character of a text that is a part of this string.
+            size_ = 0U;
             static_cast<void>(append(text));  // It fits: checked above.
         }
         return fits;

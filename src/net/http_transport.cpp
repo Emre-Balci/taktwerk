@@ -51,6 +51,18 @@ constexpr std::array<std::int32_t, 5U> kRedirectStatuses{{301, 302, 303, 307, 30
     return is_header_text(text) && (text.find(' ') == std::string_view::npos);
 }
 
+/// @return true if @p host is a host name that fits a request, and nothing else: no port, user name or path.
+[[nodiscard]] bool is_valid_host(const std::string_view host) noexcept {
+    return (!host.empty()) && (host.size() <= kMaxHostLength) &&
+           (host.find_first_not_of(kHostCharacters) == std::string_view::npos);
+}
+
+/// @return true if @p target is a path that fits a request. It starts with a "/", so that it cannot change the host
+///         that it follows in an address ("@other.host/", ".other.host/", ":8443/").
+[[nodiscard]] bool is_valid_target(const std::string_view target) noexcept {
+    return (!target.empty()) && (target.front() == '/') && (target.size() <= kMaxTargetLength) && is_token_text(target);
+}
+
 /// @return true if the extra header @p name: @p value fits and cannot split or break the header lines.
 [[nodiscard]] bool is_valid_header(const std::string_view name, const std::string_view value) noexcept {
     return (name.size() <= kMaxHeaderNameLength) && (value.size() <= kMaxHeaderValueLength) && is_token_text(name) &&
@@ -110,8 +122,7 @@ bool is_header_text(const std::string_view text) noexcept {
 }
 
 bool is_valid_request(const HttpRequest& request) noexcept {
-    return (request.host.size() <= kMaxHostLength) && (request.target.size() <= kMaxTargetLength) &&
-           is_token_text(request.host) && is_token_text(request.target) &&
+    return is_valid_host(request.host) && is_valid_target(request.target) &&
            is_valid_header(request.header_name, request.header_value) &&
            is_valid_header(request.second_header_name, request.second_header_value) &&
            is_token_text(request.capture_header);
@@ -134,9 +145,7 @@ bool split_https_url(const std::string_view url, std::string_view& host, std::st
                 url_target = path;
             }
         }
-        valid = valid && (!url_host.empty()) && (url_host.size() <= kMaxHostLength) &&
-                (url_host.find_first_not_of(kHostCharacters) == std::string_view::npos) &&
-                (url_target.size() <= kMaxTargetLength) && is_token_text(url_target);
+        valid = valid && is_valid_host(url_host) && is_valid_target(url_target);
     }
     if (valid) {
         host = url_host;

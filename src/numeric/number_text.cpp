@@ -28,6 +28,14 @@ constexpr std::size_t kMaxDigits{20U};
 /// The longest number parse_number() reads.
 constexpr std::size_t kMaxNumberLength{127U};
 
+/// Larger exponents are read as this one. No number of kMaxNumberLength characters tells them apart: it is zero, or
+/// beyond a double.
+constexpr std::int64_t kMaxExponent{100'000};
+
+/// A number without a point: the digits of the longest number, and "e-" with an exponent of up to kMaxExponent plus
+/// kMaxNumberLength.
+using PlainNumber = StaticString<kMaxNumberLength + 8U>;
+
 // Characters are only compared, so the numerical value of a character is never used (MISRA C++:2023 Rule 7.0.3).
 constexpr std::string_view kDigits{"0123456789"};
 
@@ -64,6 +72,46 @@ constexpr std::string_view kDigits{"0123456789"};
         valid = exponent_digits > 0U;
     }
     return valid && (at == text.size());
+}
+
+/// Reads the exponent @p text, [+-]?digits (nothing: 0), as at most kMaxExponent in magnitude.
+[[nodiscard]] std::int64_t read_exponent(const Span<const char> text) noexcept {
+    std::int64_t magnitude{0};
+    bool negative{false};
+    for (const char character : text) {
+        const std::size_t digit{kDigits.find(character)};
+        if (digit != std::string_view::npos) {
+            magnitude = (magnitude * 10) + static_cast<std::int64_t>(digit);
+            magnitude = (magnitude < kMaxExponent) ? magnitude : kMaxExponent;
+        } else {
+            negative = character == '-';
+        }
+    }
+    return negative ? -magnitude : magnitude;
+}
+
+/// Writes the value of @p text without a point, e.g. "-125e1" for "-1.25e3": std::strtod reads a point only where the
+/// locale of the process has one, and this library does not decide on that locale.
+/// @pre is_number_shape(text) and text.size() <= kMaxNumberLength
+[[nodiscard]] PlainNumber without_point(const Span<const char> text) noexcept {
+    PlainNumber number{};
+    std::int64_t decimals{0};
+    bool after_point{false};
+    std::size_t at{0U};
+    for (; (at < text.size()) && (text[at] != 'e') && (text[at] != 'E'); ++at) {
+        if (text[at] == '.') {
+            after_point = true;
+        } else {
+            static_cast<void>(number.append(text[at]));  // It fits: see PlainNumber.
+            decimals += after_point ? 1 : 0;
+        }
+    }
+    const bool has_exponent{at < text.size()};
+    const std::int64_t exponent{(has_exponent ? read_exponent(text.subspan(at + 1U)) : 0) - decimals};
+    static_cast<void>(number.append((exponent < 0) ? "e-" : "e"));  // It fits: see PlainNumber.
+    const std::uint64_t magnitude{static_cast<std::uint64_t>((exponent < 0) ? -exponent : exponent)};
+    static_cast<void>(append_unsigned(number, magnitude));  // It fits: see PlainNumber.
+    return number;
 }
 
 }  // namespace
@@ -107,13 +155,9 @@ Status parse_number(const Span<const char> text, double& value) noexcept {
     if ((text.size() > kMaxNumberLength) || (!is_number_shape(text))) {
         status = Status::kInvalidArgument;
     } else {
-        // strtod needs a NUL-terminated copy; the shape was checked, so it reads all of it.
-        std::array<char, kMaxNumberLength + 1U> copy{};
-        for (std::size_t index{0U}; index < text.size(); ++index) {
-            copy[index] = text[index];
-        }
+        const PlainNumber number{without_point(text)};
         errno = 0;
-        const double parsed{std::strtod(copy.data(), nullptr)};
+        const double parsed{std::strtod(number.c_str(), nullptr)};  // The shape was checked: it reads all of it.
         errno = 0;
         if (std::isfinite(parsed)) {
             value = parsed;  // An underflow to zero or to a denormal is a value too.

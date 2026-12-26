@@ -1,4 +1,5 @@
 #include <cstdint>
+#include <limits>
 
 #include "takt/diagnostics/latency_histogram.hpp"
 #include "test_framework.hpp"
@@ -18,4 +19,17 @@ TEST_CASE(latency_histogram_statistics) {
     CHECK(histogram.bucket(99U) == 3U);  // 99 us, 100 us and the 10 ms outlier.
     histogram.reset();
     CHECK(histogram.count() == 0U);
+}
+
+TEST_CASE(latency_histogram_percentile_of_any_fraction) {
+    takt::LatencyHistogram<10U, 10> histogram{};
+    histogram.record(5);
+    histogram.record(25);
+    histogram.record(35);
+    CHECK(histogram.percentile_ns(0.0) == 10);  // The first sample.
+    CHECK(histogram.percentile_ns(-1.0) == 10);
+    CHECK(histogram.percentile_ns(-std::numeric_limits<double>::infinity()) == 10);
+    CHECK(histogram.percentile_ns(2.0) == 35);
+    CHECK(histogram.percentile_ns(std::numeric_limits<double>::infinity()) == 35);
+    CHECK(histogram.percentile_ns(std::numeric_limits<double>::quiet_NaN()) == 35);  // Never too low.
 }

@@ -256,7 +256,7 @@ if(TAKT_INSTALL)
     write_basic_package_version_file(
         ${CMAKE_CURRENT_BINARY_DIR}/taktConfigVersion.cmake
         VERSION ${PROJECT_VERSION}
-        COMPATIBILITY SameMajorVersion)
+        COMPATIBILITY SameMinorVersion)  # Before 1.0, a new minor version may change the interface.
     install(FILES
         ${CMAKE_CURRENT_BINARY_DIR}/taktConfig.cmake
         ${CMAKE_CURRENT_BINARY_DIR}/taktConfigVersion.cmake

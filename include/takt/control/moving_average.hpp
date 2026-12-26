@@ -5,6 +5,7 @@
 #define TAKT_CONTROL_MOVING_AVERAGE_HPP
 
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <type_traits>
 
@@ -14,8 +15,10 @@ namespace takt {
 
 /// Boxcar average of the last @p N samples: the mean of the last min(count, N) values.
 ///
-/// O(1) per sample, allocation-free, owned by the loop's thread. The running sum is recomputed
-/// from the stored samples once every N updates, which keeps floating-point drift bounded.
+/// Allocation-free, owned by the loop's thread. An update takes O(1), and every N-th one also adds up the N samples
+/// held. No sample is ever subtracted, so rounding errors do not build up, and a sample that leaves the window leaves
+/// nothing behind, however large it was. A non-finite input (NaN, infinity) is skipped and the previous mean is held,
+/// so one corrupt reading cannot poison the state.
 ///
 /// A loop that runs once every 1 ms and smooths a sensor over the last 8 samples (8 ms):
 /// @code
@@ -40,19 +43,18 @@ class MovingAverage final {
 public:
     MovingAverage() noexcept = default;
 
-    /// Adds one sample. @return the mean of the last min(count, N) samples.
+    /// Adds one sample, or skips it if it is not finite. @return the mean of the last min(count, N) samples.
     [[nodiscard]] T update(const T sample) noexcept TAKT_NONBLOCKING {
-        if (count_ < N) {
-            samples_[count_] = sample;
-            sum_ += sample;
-            ++count_;
-        } else {
-            sum_ += sample - samples_[index_];
-            samples_[index_] = sample;
-        }
-        index_ = (index_ + 1U) % N;
-        if (index_ == 0U) {
-            recompute();  // Once every N updates.
+        if (std::isfinite(sample)) {
+            slots_[index_] = sample;  // In place of the sum that begins with the sample leaving the window.
+            newer_sum_ += sample;
+            ++index_;
+            if (count_ < N) {
+                ++count_;
+            }
+            if (index_ == N) {
+                start_block();  // Once every N samples.
+            }
         }
         return value();
     }
@@ -62,13 +64,13 @@ public:
         if (count_ == 0U) {
             return T{0};
         }
-        return sum_ / static_cast<T>(count_);
+        return (newer_sum_ + slots_[index_]) / static_cast<T>(count_);
     }
 
     /// Forgets every sample.
     void reset() noexcept TAKT_NONBLOCKING {
-        samples_ = {};
-        sum_ = T{0};
+        slots_ = {};
+        newer_sum_ = T{0};
         count_ = 0U;
         index_ = 0U;
     }
@@ -84,18 +86,22 @@ public:
     }
 
 private:
-    void recompute() noexcept {
-        T sum{T{0}};
-        for (std::size_t i{0U}; i < count_; ++i) {
-            sum += samples_[i];
+    /// Turns the N samples of the block that is complete into the sums from each of them to the last one.
+    void start_block() noexcept {
+        for (std::size_t i{N - 1U}; i > 0U; --i) {
+            slots_[i - 1U] += slots_[i];
         }
-        sum_ = sum;
+        newer_sum_ = T{0};
+        index_ = 0U;
     }
 
-    std::array<T, N> samples_{};
-    T sum_{0};
+    // The samples come in blocks of N, and the window is the current block so far and the end of the block before it.
+    // The slots before index_ hold the samples of the current block, whose sum is newer_sum_. Each slot from index_ on
+    // holds the sum of the previous block from that position to its end (0 while there is no such block).
+    std::array<T, N> slots_{};
+    T newer_sum_{0};
     std::size_t count_{0U};
-    std::size_t index_{0U};
+    std::size_t index_{0U};  // Always below N between two updates.
 };
 
 }  // namespace takt

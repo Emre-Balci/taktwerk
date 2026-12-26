@@ -228,7 +228,7 @@ template <std::uint32_t Decimals>
     return status;
 }
 
-/// Reads a number as a double (the nearest, by std::strtod in the "C" locale, which this library never changes).
+/// Reads a number as a double: the nearest, whatever the locale of the process (see parse_number()).
 /// @return kOk; kInvalidArgument if the value is not a number; kOutOfRange if it is too large for a double (1e400).
 [[nodiscard]] Status read_double(JsonReader& reader, double& value) noexcept;
 

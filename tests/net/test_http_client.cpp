@@ -90,6 +90,13 @@ TEST_CASE(http_client_refuses_requests_it_cannot_form) {
         // A target that would break the request line.
         CHECK(client.send(request_of("example.com", "/a b"), takt::Span<char>{body}, response) ==
               Status::kInvalidArgument);
+        // A host and a target that would together name another host.
+        CHECK(client.send(request_of("example.com", "@host.invalid/x"), takt::Span<char>{body}, response) ==
+              Status::kInvalidArgument);
+        CHECK(client.send(request_of("example.com", ".invalid/x"), takt::Span<char>{body}, response) ==
+              Status::kInvalidArgument);
+        CHECK(client.send(request_of("", "/host.invalid/x"), takt::Span<char>{body}, response) ==
+              Status::kInvalidArgument);
     }
     takt::shutdown_network();
 }

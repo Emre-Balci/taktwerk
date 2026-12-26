@@ -142,11 +142,8 @@ public:
     template <typename T>
     [[nodiscard]] Result<T> unsigned_option(const std::string_view name) const noexcept {
         const Result<std::string_view> text{option(name)};
-        Result<T> result{Result<T>::failure(text.status())};
-        if (text.has_value()) {
-            result = parse_unsigned<T>(Span<const char>{text.value().data(), text.value().size()});
-        }
-        return result;
+        return text.has_value() ? parse_unsigned<T>(Span<const char>{text.value().data(), text.value().size()})
+                                : Result<T>::failure(text.status());
     }
 
     /// @return the option's value, or @p fallback if the option is not given. A bad value is still

@@ -57,6 +57,7 @@ add_executable(takt_tests
     app/test_unit.cpp
     app/test_unit_manager.cpp
     cli/test_command_line.cpp
+    event/test_qt_macros.cpp
     event/test_signal.cpp
     functional/test_inplace_function.cpp
     object/test_object_type.cpp

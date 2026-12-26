@@ -50,7 +50,7 @@ The last column says whether a component may be used on the real-time path.
 | `numeric/integer.hpp` | Overflow-checked (`Result<T>`) and saturating integer arithmetic, range-checked integer conversions | yes |
 | `numeric/float.hpp` | FTZ/DAZ, FP exception flags and traps, tolerance compare, saturating float→int | yes |
 | `numeric/decimal.hpp` | `Decimal<N>`: exact fixed-point decimals (prices, quantities) with checked arithmetic, an explicit `RoundingMode` for every rounding, and text parsing and formatting | yes |
-| `numeric/number_text.hpp` | `format_fixed()` writes a `double` rounded to a number of decimals without trailing zeros or `-0`; `parse_number()` reads a whole decimal text as the nearest `double` (no `inf`, `nan`, hexadecimal or spaces); both without stdio | yes |
+| `numeric/number_text.hpp` | `format_fixed()` writes a `double` rounded to a number of decimals without trailing zeros or `-0`; `parse_number()` reads a whole decimal text as the nearest `double` (no `inf`, `nan`, hexadecimal or spaces); both without stdio and whatever the locale | yes |
 
 ### containers: fixed capacity, no heap
 
@@ -103,7 +103,7 @@ The last column says whether a component may be used on the real-time path.
 |---|---|---|
 | `control/pid_controller.hpp` | `PidController`: anti-windup, derivative on measurement, holds its output on faulty input | yes |
 | `control/low_pass_filter.hpp` | First-order IIR filter, configurable by cut-off frequency | yes |
-| `control/moving_average.hpp` | `MovingAverage<T, N>`: boxcar average of the last N samples, with bounded drift | yes |
+| `control/moving_average.hpp` | `MovingAverage<T, N>`: boxcar average of the last N samples, without drift; skips NaN and infinity | yes |
 | `control/slew_rate_limiter.hpp` | Limits the rate of change of a command | yes |
 | `control/hysteresis.hpp` | Two-threshold switch (Schmitt trigger) | yes |
 | `control/debouncer.hpp` | Accepts a change of a binary input after N stable samples | yes |
@@ -388,7 +388,8 @@ target_link_libraries(my_app PRIVATE takt::takt takt::options)
 Point `CMAKE_PREFIX_PATH` at the install prefix. `TAKT_INSTALL` is `ON` by default when takt is
 the top-level project. The installed targets keep the names `takt::base`, `takt::takt`,
 `takt::net` and `takt::options`; the package finds Threads, and libcurl where `takt-net` was
-built with it. `taktConfigVersion.cmake` uses `SameMajorVersion`. The version is in
+built with it. `taktConfigVersion.cmake` uses `SameMinorVersion`: before 1.0, a new
+minor version may change the interface, so `find_package(takt 0.1)` does not take a 0.2. The version is in
 `takt/core/version.hpp`, as `TAKT_VERSION_MAJOR`, `TAKT_VERSION_MINOR`, `TAKT_VERSION_PATCH`
 and `TAKT_VERSION_STRING`, generated from the project version.
 
