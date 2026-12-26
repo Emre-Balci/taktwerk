@@ -11,6 +11,7 @@
 #include <limits>
 
 #include "takt/core/config.hpp"
+#include "takt/numeric/float.hpp"
 #include "takt/time/clock.hpp"
 
 namespace takt {
@@ -67,20 +68,20 @@ public:
     }
 
     /// Upper bound of the bucket containing the @p fraction quantile (e.g. 0.99), clamped to
-    /// max_ns(); max_ns() when it falls in the overflow bucket. O(BucketCount): not intended for
-    /// the real-time path.
+    /// max_ns(); max_ns() when it falls in the overflow bucket. A fraction below 0 counts as 0, and one
+    /// above 1 or NaN as 1. O(BucketCount): not intended for the real-time path.
     [[nodiscard]] std::int64_t percentile_ns(const double fraction) const noexcept {
         std::int64_t result{0};
         if (count_ > 0U) {
-            double clamped{fraction};
+            double clamped{1.0};  // Also for NaN, so that the result is never too low.
             if (fraction < 0.0) {
                 clamped = 0.0;
-            } else if (fraction > 1.0) {
-                clamped = 1.0;
-            } else {
+            } else if (fraction < 1.0) {
                 clamped = fraction;
+            } else {
+                // At least 1, or NaN: keep 1.
             }
-            std::uint64_t target{static_cast<std::uint64_t>(std::ceil(clamped * static_cast<double>(count_)))};
+            std::uint64_t target{saturating_cast<std::uint64_t>(std::ceil(clamped * static_cast<double>(count_)))};
             target = (target == 0U) ? 1U : target;
             std::uint64_t cumulative{0U};
             std::size_t index{0U};
