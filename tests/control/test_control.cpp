@@ -14,6 +14,7 @@ namespace {
 
 constexpr double kPi{3.14159265358979323846};
 constexpr double kNan{std::numeric_limits<double>::quiet_NaN()};
+constexpr double kInfinity{std::numeric_limits<double>::infinity()};
 
 bool near(const double actual, const double expected) noexcept {
     return takt::approx_equal(actual, expected, 1e-9, 1e-12);
@@ -114,6 +115,50 @@ TEST_CASE(moving_average_drift_stays_bounded) {
     // The last 8 samples hold four of each value.
     CHECK(takt::approx_equal(average.value(), 500000000.5, 1e-3, 1e-12));
     CHECK(average.full());
+}
+
+TEST_CASE(moving_average_skips_non_finite_samples) {
+    takt::MovingAverage<double, 4U> average;
+    CHECK(near(average.update(kNan), 0.0));  // Nothing to hold yet.
+    CHECK(average.size() == 0U);
+    // One bad sample at every position of the window: the average is held and the window stays as it was.
+    bool held{true};
+    for (std::uint32_t i{0U}; i < 40U; ++i) {
+        const double before{average.value()};
+        if ((i % 5U) == 4U) {
+            held = held && near(average.update(kNan), before) && near(average.update(kInfinity), before) &&
+                   near(average.update(-kInfinity), before);
+        } else {
+            static_cast<void>(average.update(static_cast<double>(i)));
+        }
+    }
+    CHECK(held);
+    CHECK(near(average.value(), (35.0 + 36.0 + 37.0 + 38.0) / 4.0));
+    CHECK(average.full());
+}
+
+TEST_CASE(moving_average_forgets_a_spike_with_the_window) {
+    constexpr std::uint32_t kWindow{4U};
+    // The largest double makes the sum of the window overflow; even that is gone with the samples.
+    for (const double spike : {1e30, -1e30, std::numeric_limits<double>::max()}) {
+        // At every position within the window.
+        for (std::uint32_t position{0U}; position < (2U * kWindow); ++position) {
+            takt::MovingAverage<double, kWindow> average;
+            for (std::uint32_t i{0U}; i < position; ++i) {
+                static_cast<void>(average.update(1.0));
+            }
+            static_cast<void>(average.update(spike));
+            static_cast<void>(average.update(spike));
+            for (std::uint32_t i{0U}; i < (kWindow - 1U); ++i) {
+                static_cast<void>(average.update(1.0));
+            }
+            bool forgotten{true};
+            for (std::uint32_t i{0U}; i < (3U * kWindow); ++i) {
+                forgotten = forgotten && near(average.update(1.0), 1.0);
+            }
+            CHECK(forgotten);
+        }
+    }
 }
 
 TEST_CASE(slew_rate_limiter_limits_steps) {

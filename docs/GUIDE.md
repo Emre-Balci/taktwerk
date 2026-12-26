@@ -103,7 +103,7 @@ The last column says whether a component may be used on the real-time path.
 |---|---|---|
 | `control/pid_controller.hpp` | `PidController`: anti-windup, derivative on measurement, holds its output on faulty input | yes |
 | `control/low_pass_filter.hpp` | First-order IIR filter, configurable by cut-off frequency | yes |
-| `control/moving_average.hpp` | `MovingAverage<T, N>`: boxcar average of the last N samples, with bounded drift | yes |
+| `control/moving_average.hpp` | `MovingAverage<T, N>`: boxcar average of the last N samples, without drift; skips NaN and infinity | yes |
 | `control/slew_rate_limiter.hpp` | Limits the rate of change of a command | yes |
 | `control/hysteresis.hpp` | Two-threshold switch (Schmitt trigger) | yes |
 | `control/debouncer.hpp` | Accepts a change of a binary input after N stable samples | yes |
