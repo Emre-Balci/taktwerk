@@ -502,14 +502,14 @@ public:
                                        LogLevel::kWarning,
                                        1U,
                                        {{LogArgument{total_dropped - reported_dropped_}}}};
-                emit(notice, sink, context, line);
+                pass_to_sink(notice, sink, context, line);
                 reported_dropped_ = total_dropped;
             }
             bool more{true};
             while (more && (formatted < max_records)) {
                 const LogRecord* const record{queue_.front()};
                 if (record != nullptr) {
-                    emit(*record, sink, context, line);
+                    pass_to_sink(*record, sink, context, line);
                     queue_.pop();
                     ++formatted;
                 } else {
@@ -544,8 +544,9 @@ private:
         }
     }
 
-    static void emit(const LogRecord& record, const LogSink sink, void* const context,
-                     std::array<char, kMaxLineLength + 1U>& line) noexcept {
+    /// Formats @p record into @p line and passes it to @p sink.
+    static void pass_to_sink(const LogRecord& record, const LogSink sink, void* const context,
+                             std::array<char, kMaxLineLength + 1U>& line) noexcept {
         // The last character is kept for the NUL terminator.
         const std::size_t length{format_log_record(record, Span<char>{line.data(), kMaxLineLength})};
         line[length] = '\0';
