@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "takt/core/assert.hpp"
+#include "takt/numeric/integer.hpp"
 
 #if defined(_WIN32)
 #include "detail/win32.hpp"
@@ -62,10 +63,12 @@ Status sleep_until(const TimePoint deadline) noexcept {
     // which can run a little apart from the performance counter: a wake-up that MonotonicClock still
     // sees before the deadline sleeps again.
     for (std::uint32_t attempt{0U}; (status == Status::kInterrupted) && (attempt < kMaxSleepRestarts); ++attempt) {
-        const Duration remaining{deadline - MonotonicClock::now()};
-        if (remaining <= Duration::zero()) {
+        const TimePoint now{MonotonicClock::now()};
+        if (deadline <= now) {
             status = Status::kOk;
         } else {
+            // Cannot overflow: the clock is never negative.
+            const Duration remaining{deadline - now};
             // A negative due time is relative, and immune to changes of the system time. Rounding up
             // to whole ticks keeps the wake-up from coming early.
             const std::int64_t ticks{(remaining.count() / kNanosPerTimerTick) +
@@ -82,8 +85,10 @@ Status sleep_until(const TimePoint deadline) noexcept {
 #elif TAKT_LINUX_API
 Status sleep_until(const TimePoint deadline) noexcept {
     const timespec ts{to_timespec(deadline)};
-    Status status{Status::kInterrupted};
-    for (std::uint32_t attempt{0U}; attempt < kMaxSleepRestarts; ++attempt) {
+    // A deadline before the clock's zero has passed, but clock_nanosleep would refuse its negative time.
+    const bool before_zero{deadline.time_since_epoch() < Duration::zero()};
+    Status status{before_zero ? Status::kOk : Status::kInterrupted};
+    for (std::uint32_t attempt{0U}; (!before_zero) && (attempt < kMaxSleepRestarts); ++attempt) {
         // clock_nanosleep returns the error number directly and does not set errno.
         const int rc{::clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &ts, nullptr)};
         if (rc == 0) {
@@ -103,11 +108,13 @@ Status sleep_until(const TimePoint deadline) noexcept {
     // wake-up that MonotonicClock still sees before the deadline sleeps again: never early.
     Status status{Status::kInterrupted};
     for (std::uint32_t attempt{0U}; attempt < kMaxSleepRestarts; ++attempt) {
-        const Duration remaining{deadline - MonotonicClock::now()};
-        if (remaining <= Duration::zero()) {
+        const TimePoint now{MonotonicClock::now()};
+        if (deadline <= now) {
             status = Status::kOk;
             break;
         }
+        // Cannot overflow: the clock is never negative.
+        const Duration remaining{deadline - now};
         timespec ts{};
         ts.tv_sec = remaining.count() / MonotonicClock::kNanosPerSecond;
         ts.tv_nsec = remaining.count() % MonotonicClock::kNanosPerSecond;
@@ -121,7 +128,9 @@ Status sleep_until(const TimePoint deadline) noexcept {
 #endif
 
 Status sleep_for(const Duration duration) noexcept {
-    return sleep_until(MonotonicClock::now() + duration);
+    const std::int64_t now_ns{MonotonicClock::now().time_since_epoch().count()};
+    // Saturated: a duration too long for the clock ends at its last time.
+    return sleep_until(TimePoint{Duration{saturating_add(now_ns, std::int64_t{duration.count()})}});
 }
 
 PeriodicTimer::PeriodicTimer(const Duration period) noexcept : period_{period} {
