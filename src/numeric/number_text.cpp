@@ -109,7 +109,8 @@ constexpr std::string_view kDigits{"0123456789"};
     const bool has_exponent{at < text.size()};
     const std::int64_t exponent{(has_exponent ? read_exponent(text.subspan(at + 1U)) : 0) - decimals};
     static_cast<void>(number.append((exponent < 0) ? "e-" : "e"));  // It fits: see PlainNumber.
-    static_cast<void>(append_unsigned(number, static_cast<std::uint64_t>((exponent < 0) ? -exponent : exponent)));
+    const std::uint64_t magnitude{static_cast<std::uint64_t>((exponent < 0) ? -exponent : exponent)};
+    static_cast<void>(append_unsigned(number, magnitude));  // It fits: see PlainNumber.
     return number;
 }
 
