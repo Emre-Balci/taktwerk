@@ -388,7 +388,8 @@ target_link_libraries(my_app PRIVATE takt::takt takt::options)
 Point `CMAKE_PREFIX_PATH` at the install prefix. `TAKT_INSTALL` is `ON` by default when takt is
 the top-level project. The installed targets keep the names `takt::base`, `takt::takt`,
 `takt::net` and `takt::options`; the package finds Threads, and libcurl where `takt-net` was
-built with it. `taktConfigVersion.cmake` uses `SameMajorVersion`. The version is in
+built with it. `taktConfigVersion.cmake` uses `SameMinorVersion`: before 1.0, a new
+minor version may change the interface, so `find_package(takt 0.1)` does not take a 0.2. The version is in
 `takt/core/version.hpp`, as `TAKT_VERSION_MAJOR`, `TAKT_VERSION_MINOR`, `TAKT_VERSION_PATCH`
 and `TAKT_VERSION_STRING`, generated from the project version.
 
