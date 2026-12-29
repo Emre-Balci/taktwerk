@@ -7,6 +7,16 @@ function(takt_add_fuzzer name library)
     target_link_options(fuzz_${name} PRIVATE -fsanitize=fuzzer)
 endfunction()
 
+# The parsers are compiled into the libraries: without this, libFuzzer does not see which of their code an input
+# reaches, and mutates blindly.
+foreach(library IN ITEMS takt-base takt takt-net)
+    if(TARGET ${library})
+        target_compile_options(${library} PRIVATE -fsanitize=fuzzer-no-link)
+        # Also for the tests and examples of such a build, which otherwise link only with a sanitizer.
+        target_link_options(${library} INTERFACE $<BUILD_INTERFACE:-fsanitize=fuzzer-no-link>)
+    endif()
+endforeach()
+
 takt_add_fuzzer(json_reader takt::base)
 takt_add_fuzzer(number_text takt::base)
 takt_add_fuzzer(delimited_framer takt::base)
